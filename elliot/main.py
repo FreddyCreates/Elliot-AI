@@ -6,7 +6,7 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Depends, Header, HTTPException, Request, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from . import store, agent, integrations
@@ -26,10 +26,37 @@ def auth(authorization: str|None=Header(None)):
     key=os.getenv("ELLIOT_API_KEY", "")
     if len(key)<24:
         raise HTTPException(503,"Configure ELLIOT_API_KEY with 24+ characters")
-    if not authorization or not hmac.compare_digest(authorization,"Bearer "+key):
+    if not authorization or not hmac.compare_digest(authorization.encode(),("Bearer "+key).encode()):
         raise HTTPException(401,"Invalid operator credentials",headers={"WWW-Authenticate":"Bearer"})
     return True
 
+
+def mcp_auth(request:Request, authorization:str|None=Header(None)):
+    key=os.getenv("ELLIOT_MCP_KEY","")
+    if not authorization: raise HTTPException(401,"MCP credential required")
+    if len(key)<24 or key==os.getenv("ELLIOT_API_KEY"):
+        raise HTTPException(503,"Set a separate ELLIOT_MCP_KEY")
+    if not hmac.compare_digest(authorization.encode(),("Bearer "+key).encode()):
+        raise HTTPException(401,"Invalid MCP credential")
+    origin=request.headers.get("origin")
+    if origin and origin not in os.getenv("ELLIOT_MCP_ORIGINS","").split(","):
+        raise HTTPException(403,"Origin not allowed")
+    return True
+
+MCP_TOOLS={"calculate","summarize_numbers","sha256_text"}
+
+@app.middleware("http")
+async def security_headers(request,call_next):
+    size=request.headers.get("content-length")
+    if size and (not size.isdigit() or int(size)>65536):
+        return JSONResponse({"detail":"Request too large"},status_code=413)
+    response=await call_next(request)
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["X-Frame-Options"]="DENY"
+    response.headers["Referrer-Policy"]="no-referrer"
+    if request.url.path.startswith(("/api/","/mcp")):response.headers["Cache-Control"]="no-store"
+    if request.url.path=="/":response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    return response
 
 @app.get("/")
 def home(): return FileResponse(ROOT/"static"/"index.html")
@@ -69,7 +96,7 @@ async def chat(body:Chat):
         tid=store.insert_thread(body.content[:75])
     try: store.add_message(tid,"user",body.content)
     except KeyError: raise HTTPException(404,"Thread not found")
-    past=store.rows("SELECT role,content FROM messages WHERE thread_id=? ORDER BY created,id DESC LIMIT 12",(tid,))
+    past=store.rows("SELECT role,content FROM messages WHERE thread_id=? ORDER BY created DESC,id DESC LIMIT 12",(tid,))
     context=list(reversed(past))
     try:
         result=await integrations.infer([{"role":"system","content":"You are Elliot, a capable AI work assistant. Be clear and useful. Distinguish completed actions from proposals. Never claim tools were used unless the system provided evidence. No financial actions without separate authorization."},*context])
@@ -118,6 +145,14 @@ def agents():return store.rows("SELECT id,name,role,summary,status FROM agents O
 def memory():return store.rows("SELECT id,label,content,created FROM memories ORDER BY created DESC LIMIT 100")
 
 
+class Note(BaseModel):
+    label:str=Field(min_length=1,max_length=100)
+    content:str=Field(min_length=1,max_length=4000)
+
+@app.post("/api/memory",dependencies=[Depends(auth)])
+async def save_memory(body:Note):
+    return await agent.tool("save_memory",body.model_dump())
+
 @app.get("/api/integrations",dependencies=[Depends(auth)])
 def integration_status():return integrations.status()
 
@@ -141,7 +176,7 @@ class RpcInput(BaseModel):
     params:dict={}
 
 
-@app.post("/mcp",dependencies=[Depends(auth)])
+@app.post("/mcp",dependencies=[Depends(mcp_auth)])
 async def mcp(request:Request):
     # Minimal HTTP JSON-RPC MCP tool provider (JSON response transport); not SSE sessions.
     try: data=await request.json()
@@ -149,17 +184,19 @@ async def mcp(request:Request):
     if not isinstance(data,dict) or data.get("jsonrpc")!="2.0" or not isinstance(data.get("method"),str):
         return JSONResponse({"jsonrpc":"2.0","id":None,"error":{"code":-32600,"message":"Invalid request"}},status_code=400)
     method,params,rid=data["method"],data.get("params") or {},data.get("id")
-    if method.startswith("notifications/"):return JSONResponse({},status_code=202)
+    if not isinstance(params,dict) or (rid is not None and type(rid) not in (str,int)):
+        return JSONResponse({"jsonrpc":"2.0","id":None,"error":{"code":-32600,"message":"Invalid request"}},status_code=400)
+    if "id" not in data:return Response(status_code=202)
     try:
         if method=="initialize":
             result={"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"elliot-mcp","version":"0.1.0"}}
         elif method=="ping":result={}
         elif method=="tools/list":
-            result={"tools":[{"name":"elliot_"+name,"description":item["description"],"inputSchema":item["schema"]} for name,item in agent.TOOLS.items()]}
+            result={"tools":[{"name":"elliot_"+name,"description":item["description"],"inputSchema":item["schema"]} for name,item in agent.TOOLS.items() if name in MCP_TOOLS]}
         elif method=="tools/call":
             name=params.get("name", "")
-            if not name.startswith("elliot_"): raise ValueError("Unknown tool")
-            value=await agent.tool(name[7:],params.get("arguments") or {})
+            if not isinstance(name,str) or not name.startswith("elliot_") or name[7:] not in MCP_TOOLS: raise ValueError("Tool not in this credential scope")
+            value=await agent.tool(name[7:],params.get("arguments",{}))
             result={"content":[{"type":"text","text":json.dumps(value,ensure_ascii=False)[:16000]}],"isError":False}
         else: return {"jsonrpc":"2.0","id":rid,"error":{"code":-32601,"message":"Method not found"}}
     except (ValueError, integrations.IntegrationUnavailable) as exc:

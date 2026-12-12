@@ -1,6 +1,7 @@
 """Bounded owner-approved agent tools with verifiable deterministic outcomes."""
 from __future__ import annotations
 import ast
+import statistics
 import hashlib
 import hmac
 import json
@@ -17,6 +18,8 @@ TOOLS = {
     "search_agents": {"description":"Search Wellknown's currently observed live index", "schema":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}},
     "model_info": {"description":"Read Hugging Face Hub model metadata", "schema":{"type":"object","properties":{"model_id":{"type":"string"}},"required":["model_id"]}},
     "save_memory": {"description":"Persist an owner-approved note to Elliot's workspace", "schema":{"type":"object","properties":{"label":{"type":"string"},"content":{"type":"string"}},"required":["label","content"]}},
+    "summarize_numbers": {"description":"Compute count, sum, mean, median, range and population deviation of a JSON array of finite numbers", "schema":{"type":"object","properties":{"values_json":{"type":"string"}},"required":["values_json"]}},
+    "sha256_text": {"description":"Compute SHA-256 of supplied UTF-8 text", "schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
     "list_memory": {"description":"List memory titles (not their full contents)", "schema":{"type":"object","properties":{}}},
 }
 ALLOWED_AST = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow, ast.UAdd, ast.USub)
@@ -66,6 +69,18 @@ def calculate(expression: str):
 
 async def tool(name: str, args: dict[str,Any]):
     if name not in TOOLS or not isinstance(args,dict): raise ValueError("Unknown tool")
+    schema=TOOLS[name]["schema"]
+    if set(args)!=set(schema.get("required",[])) or any(not isinstance(v,str) for v in args.values()) or len(json.dumps(args))>5000:
+        raise ValueError("Invalid tool arguments")
+    if name=="summarize_numbers":
+        try: values=json.loads(args["values_json"])
+        except ValueError as exc: raise ValueError("Expected JSON numeric array") from exc
+        if not isinstance(values,list) or not 1<=len(values)<=256 or any(type(v) not in (int,float) or abs(v)>1e12 or not math.isfinite(v) for v in values):
+            raise ValueError("Expected 1-256 finite numbers within bounds")
+        return {"count":len(values),"sum":math.fsum(values),"mean":statistics.mean(values),"median":statistics.median(values),"min":min(values),"max":max(values),"population_stdev":statistics.pstdev(values)}
+    if name=="sha256_text":
+        raw=args["text"].encode("utf-8")
+        return {"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)}
     if name=="calculate": return calculate(args.get("expression", ""))
     if name=="sandbox_python": return await sandbox_python(args.get("code", ""))
     if name=="search_agents": return await search_agents(args.get("query", ""))
@@ -101,7 +116,7 @@ def normalized_plan(payload):
 
 
 async def propose(objective:str):
-    system=("You are Elliot's work planner. Return ONLY JSON {\"steps\":[{\"tool\":\"calculate|sandbox_python|search_agents|model_info|save_memory|list_memory\",\"args\":{},\"reason\":\"\"}]}. "
+    system=("You are Elliot's work planner. Return ONLY JSON {\"steps\":[{\"tool\":\"calculate|summarize_numbers|sha256_text|sandbox_python|search_agents|model_info|save_memory|list_memory\",\"args\":{},\"reason\":\"\"}]}. "
             "Use between 1 and 6 steps. Do not claim steps have run. Do not invent unavailable capabilities. "
             "save_memory writes lasting user data and requires approval. Available schemas: "+json.dumps(TOOLS))
     result=await infer([{"role":"system","content":system[:7000]},{"role":"user","content":objective[:2500]}])

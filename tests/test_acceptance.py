@@ -14,6 +14,7 @@ from elliot import agent, store
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ELLIOT_DB",str(tmp_path/"elliot.sqlite3"))
+    monkeypatch.setenv("ELLIOT_MCP_KEY","test-mcp-separate-key-1234567890")
     with TestClient(app) as c:
         yield c
 
@@ -45,14 +46,15 @@ def test_threads_persist_and_no_fake_model(client,headers):
 
 
 def test_mcp_live_tool_and_memory(client,headers):
-    rpc=lambda method,params=None:client.post("/mcp",headers=headers,json={"jsonrpc":"2.0","id":"one","method":method,"params":params or {}}).json()
+    rpc=lambda method,params=None:client.post("/mcp",headers={"Authorization":"Bearer test-mcp-separate-key-1234567890"},json={"jsonrpc":"2.0","id":"one","method":method,"params":params or {}}).json()
     assert rpc("initialize")["result"]["serverInfo"]["name"]=="elliot-mcp"
     tools=rpc("tools/list")["result"]["tools"]
     assert "elliot_calculate" in [t["name"] for t in tools]
     result=rpc("tools/call",{"name":"elliot_calculate","arguments":{"expression":"(18+6)/4"}})
     assert json.loads(result["result"]["content"][0]["text"])["result"]==6
     created=rpc("tools/call",{"name":"elliot_save_memory","arguments":{"label":"Goal","content":"Proof matters"}})
-    assert created["result"]["isError"] is False
+    assert created["result"]["isError"] is True
+    assert client.post("/api/memory",headers=headers,json={"label":"Goal","content":"Proof matters"}).status_code==200
     memory=client.get("/api/memory",headers=headers).json()
     assert len(memory)==1 and memory[0]["content"]=="Proof matters"
     invalid=rpc("tools/call",{"name":"elliot_missing","arguments":{}})
@@ -96,7 +98,7 @@ def test_unauthorized_task_runs_never_execute(client,headers):
 def test_no_arbitrary_host_argument(client,headers):
     assert client.post("/api/chat",headers=headers,json={"content":""}).status_code==422
     payload={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"elliot_model_info","arguments":{"model_id":"http://evil.test"}}}
-    r=client.post("/mcp",headers=headers,json=payload)
+    r=client.post("/mcp",headers={"Authorization":"Bearer test-mcp-separate-key-1234567890"},json=payload)
     assert r.json()["result"]["isError"] is True
 
 

@@ -140,5 +140,5 @@ def status():
         "huggingface": {"configured":bool(os.getenv("HF_TOKEN") and os.getenv("ELLIOT_HF_MODEL")),"live_verified":False,"mode":"server-side routed inference"},
         "wellknown": {"configured":True,"live_verified":False,"mode":"public discovery API; runtime health checked on use"},
         "sandcovery": {"configured":bool(os.getenv("SANDCOVERY_API_KEY")),"live_verified":False,"mode":"requires operator-approved task and provider credits"},
-        "mcp": {"configured":True,"live_verified":True,"mode":"first-party JSON-RPC endpoint; operator authentication required"}
+        "mcp": {"configured":len(os.getenv("ELLIOT_MCP_KEY",""))>=24 and os.getenv("ELLIOT_MCP_KEY")!=os.getenv("ELLIOT_API_KEY"),"live_verified":False,"mode":"separate read-only computation credential; verify via client"}
     }
