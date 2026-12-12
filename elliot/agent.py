@@ -10,7 +10,7 @@ import math
 import os
 from decimal import Decimal
 from typing import Any
-from . import store
+from . import store, graph
 from .integrations import hf_model_info, search_agents, sandbox_python, IntegrationUnavailable, infer
 
 TOOLS = {
@@ -21,6 +21,7 @@ TOOLS = {
     "save_memory": {"description":"Persist an owner-approved note to Elliot's workspace", "schema":{"type":"object","properties":{"label":{"type":"string"},"content":{"type":"string"}},"required":["label","content"]}},
     "summarize_numbers": {"description":"Compute count, sum, mean, median, range and population deviation of a JSON array of finite numbers", "schema":{"type":"object","properties":{"values_json":{"type":"string"}},"required":["values_json"]}},
     "sha256_text": {"description":"Compute SHA-256 of supplied UTF-8 text", "schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
+    "compute_graph":{"description":"Execute a bounded numeric dependency graph with exact rational results and per-node algebraic checks. JSON object nodes with id, op, inputs (numbers or {ref:id}); no external effects.","schema":{"type":"object","properties":{"graph_json":{"type":"string"}},"required":["graph_json"]}},
     "list_memory": {"description":"List memory titles (not their full contents)", "schema":{"type":"object","properties":{}}},
 }
 ALLOWED_AST = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow, ast.UAdd, ast.USub)
@@ -82,6 +83,7 @@ async def tool(name: str, args: dict[str,Any]):
     if name=="sha256_text":
         raw=args["text"].encode("utf-8")
         return {"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)}
+    if name=="compute_graph": return await graph.execute(args["graph_json"])
     if name=="calculate": return calculate(args.get("expression", ""))
     if name=="sandbox_python": return await sandbox_python(args.get("code", ""))
     if name=="search_agents": return await search_agents(args.get("query", ""))
@@ -117,7 +119,7 @@ def normalized_plan(payload):
 
 
 async def propose(objective:str):
-    system=("You are Elliot's work planner. Return ONLY JSON {\"steps\":[{\"tool\":\"calculate|summarize_numbers|sha256_text|sandbox_python|search_agents|model_info|save_memory|list_memory\",\"args\":{},\"reason\":\"\"}]}. "
+    system=("You are Elliot's work planner. Return ONLY JSON {\"steps\":[{\"tool\":\"calculate|summarize_numbers|sha256_text|compute_graph|sandbox_python|search_agents|model_info|save_memory|list_memory\",\"args\":{},\"reason\":\"\"}]}. "
             "Use between 1 and 6 steps. Do not claim steps have run. Do not invent unavailable capabilities. "
             "save_memory writes lasting user data and requires approval. Available schemas: "+json.dumps(TOOLS))
     result=await infer([{"role":"system","content":system[:7000]},{"role":"user","content":objective[:2500]}])

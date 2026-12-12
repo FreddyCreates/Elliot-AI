@@ -17,3 +17,7 @@ Set a distinct `ELLIOT_MCP_KEY` (24+ characters). External MCP tools are restric
 The Work page supports owner-authored computation without an inference credential. Approvals bind the exact displayed plan digest. Receipts use a separate 0600 controller key, not the operator credential; back up the database and sibling .receipt-key together. On single-controller restart, running missions become interrupted; external effects may need manual reconciliation and are never automatically replayed. Controller HMAC is not independent verification or hardware attestation.
 
 Run only one worker process. Use private persistent storage, TLS and request/rate limiting at the edge. This is a single-operator release candidate, not a certified public multi-tenant service.
+
+## Native bounded work graph
+
+The Work page's Parallel analysis action produces a reviewable numeric graph: sum, count, min and max branches, then a dependent mean. The original graph engine supports up to 12 typed nodes, width 4, depth 6, exact rational arithmetic, explicit references and algebraic checks before reporting a node. It runs in local threads, not separate VMs; it does not claim model reasoning or autonomous recursion. External MCP clients may call the same bounded read-only graph tool.

@@ -45,7 +45,7 @@ def mcp_auth(request:Request, authorization:str|None=Header(None)):
         raise HTTPException(403,"Origin not allowed")
     return True
 
-MCP_TOOLS={"calculate","summarize_numbers","sha256_text"}
+MCP_TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph"}
 
 @app.middleware("http")
 async def security_headers(request,call_next):

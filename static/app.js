@@ -35,3 +35,5 @@ $('model-search').onsubmit=e=>{e.preventDefault();void run(async()=>{const data=
 connected(false);
 
 $('compute-form').onsubmit=e=>{e.preventDefault();void run(async()=>{const expression=$('compute-expression').value;const plan=await request('/api/tasks/compose',{method:'POST',body:{objective:'Compute '+expression,steps:[{tool:'calculate',args:{expression},reason:'Owner-authored computation'}]}});await loadTasks();await loadTask(plan.id)})};
+
+$('graph-form').onsubmit=e=>{e.preventDefault();void run(async()=>{const raw=$('graph-values').value.split(',').map(x=>x.trim());if(raw.some(x=>!x||!Number.isFinite(Number(x)))||raw.length>16)throw Error('Enter 1–16 finite numbers');const values=raw.map(Number);const nodes=['sum','count','min','max'].map(op=>({id:op,op,inputs:values}));nodes.push({id:'mean',op:'divide',inputs:[{ref:'sum'},{ref:'count'}]});const plan=await request('/api/tasks/compose',{method:'POST',body:{objective:'Analyze '+values.length+' numbers',steps:[{tool:'compute_graph',args:{graph_json:JSON.stringify({nodes})},reason:'Fan-out numeric analysis and dependent verified mean'}]}});await loadTasks();await loadTask(plan.id)})};
