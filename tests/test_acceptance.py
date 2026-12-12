@@ -76,21 +76,22 @@ def test_task_approve_runs_actual_tools_and_produces_verifiable_receipt(client,h
     with store.connect() as db:
         db.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?)",(tid,"Compute an arithmetic check","awaiting_approval",json.dumps(steps),"[]",stamp,stamp,None))
     assert client.get("/api/tasks",headers=headers).json()[0]["state"]=="awaiting_approval"
-    r=client.post(f"/api/tasks/{tid}/approve",headers=headers)
+    approval={"approval_digest":agent.approval_digest("Compute an arithmetic check",steps)}
+    r=client.post(f"/api/tasks/{tid}/approve",headers=headers,json=approval)
     assert r.status_code==200, r.text
     result=r.json()
     assert result["state"]=="completed"
     assert result["results"][0]["output"]["result"]==64
     assert result["receipt_valid"] is True
     assert client.get(f"/api/tasks/{tid}",headers=headers).json()["verified"] is True
-    assert client.post(f"/api/tasks/{tid}/approve",headers=headers).status_code==409
+    assert client.post(f"/api/tasks/{tid}/approve",headers=headers,json=approval).status_code==409
     with store.connect() as db:
         db.execute("UPDATE tasks SET results_json='[]' WHERE id=?",(tid,))
     assert client.get(f"/api/tasks/{tid}",headers=headers).json()["verified"] is False
 
 
 def test_unauthorized_task_runs_never_execute(client,headers):
-    assert client.post("/api/tasks/missing/approve",headers=headers).status_code==404
+    assert client.post("/api/tasks/missing/approve",headers=headers,json={"approval_digest":"0"*64}).status_code==404
     assert client.post("/api/tasks/plan",headers=headers,json={"objective":"Please check these facts"}).status_code==503
     assert client.get("/api/tasks",headers=headers).json()==[]
 

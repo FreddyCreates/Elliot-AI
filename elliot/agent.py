@@ -1,6 +1,7 @@
 """Bounded owner-approved agent tools with verifiable deterministic outcomes."""
 from __future__ import annotations
 import ast
+import asyncio
 import statistics
 import hashlib
 import hmac
@@ -125,33 +126,52 @@ async def propose(objective:str):
         raw=raw.split("\n",1)[1].rsplit("```",1)[0].strip()
     try: steps=normalized_plan(json.loads(raw))
     except (ValueError,TypeError,KeyError,IndexError) as exc: raise ValueError("Model returned an invalid plan; no work executed") from exc
+    return create_plan(objective,steps,result["model"])
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+
+def approval_digest(objective,steps):
+    return digest({"objective":objective,"steps":steps})
+
+def create_plan(objective,steps,model="owner-authored"):
+    steps=normalized_plan({"steps":steps})
     tid=store.uid("task")
     stamp=store.utc()
     with store.connect() as db:
         db.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?)",(tid,objective,"awaiting_approval",json.dumps(steps),"[]",stamp,stamp,None))
-    store.log(tid,"plan.proposed",{"steps":len(steps),"model":result["model"]})
-    return {"id":tid,"state":"awaiting_approval","steps":steps,"objective":objective,"model":result["model"]}
+    store.log(tid,"plan.proposed",{"steps":len(steps),"model":model})
+    return {"id":tid,"state":"awaiting_approval","steps":steps,"objective":objective,"model":model,"approval_digest":approval_digest(objective,steps)}
 
 
-def receipt(task_id, steps, results, generated_at=None):
-    evidence={"version":"elliot.receipt.v1","task_id":task_id,"steps_digest":hashlib.sha256(json.dumps(steps,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"result_digest":hashlib.sha256(json.dumps(results,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"generated_at":generated_at or store.utc()}
-    key=os.getenv("ELLIOT_API_KEY", "")
-    if not key: raise RuntimeError("Controller must have an authentication key")
-    evidence["hmac_sha256"]=hmac.new(key.encode(),json.dumps(evidence,sort_keys=True,separators=(",",":")).encode(),hashlib.sha256).hexdigest()
-    evidence["attestation"]="controller-hmac; not third-party or hardware attestation"
+def receipt(task_id, objective, steps, results, state, generated_at=None):
+    evidence={"version":"elliot.receipt.v2","task_id":task_id,"plan_digest":approval_digest(objective,steps),"result_digest":digest(results),"state":state,"generated_at":generated_at or store.utc(),"attestation":"controller-hmac; not independent or hardware attestation"}
+    evidence["hmac_sha256"]=hmac.new(store.receipt_key(),digest(evidence).encode(),hashlib.sha256).hexdigest()
     return evidence
 
-
 def verify(task_id):
+    try:
+        with store.connect() as db:
+            r=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
+        if not r or not r["receipt"]: return False
+        saved=json.loads(r["receipt"])
+        expected=receipt(task_id,r["objective"],json.loads(r["steps_json"]),json.loads(r["results_json"]),r["state"],saved["generated_at"])
+        return hmac.compare_digest(digest(saved),digest(expected))
+    except (ValueError,TypeError,KeyError,RuntimeError,OSError):
+        return False
+
+def recover_interrupted():
+    # One controller process only. Never retry ambiguous side effects on restart.
     with store.connect() as db:
-        r=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
-    if not r or not r["receipt"]: return False
-    saved=json.loads(r["receipt"])
-    expected=receipt(task_id,json.loads(r["steps_json"]),json.loads(r["results_json"]),saved.get("generated_at"))
-    return all(hmac.compare_digest(str(saved.get(k,"")),str(expected[k])) for k in ("steps_digest","result_digest","hmac_sha256"))
+        db.execute("BEGIN IMMEDIATE")
+        for r in db.execute("SELECT * FROM tasks WHERE state='running'").fetchall():
+            proof=receipt(r["id"],r["objective"],json.loads(r["steps_json"]),json.loads(r["results_json"]),"interrupted")
+            db.execute("UPDATE tasks SET state='interrupted',receipt=?,updated=? WHERE id=?",(json.dumps(proof),store.utc(),r["id"]))
+            db.execute("INSERT INTO events(task_id,kind,payload,created) VALUES(?,?,?,?)",(r["id"],"task.interrupted",json.dumps({"reason":"controller restart; external effects require reconciliation"}),store.utc()))
+        db.execute("COMMIT")
 
-
-async def execute(task_id):
+async def execute(task_id, expected_digest):
+    store.receipt_key()
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         row=db.execute("SELECT * FROM tasks WHERE id=?",(task_id,)).fetchone()
@@ -161,6 +181,9 @@ async def execute(task_id):
         if row["state"]!="awaiting_approval":
             db.execute("ROLLBACK")
             raise ValueError("Task already processed or unavailable")
+        if not hmac.compare_digest(approval_digest(row["objective"],json.loads(row["steps_json"])),expected_digest):
+            db.execute("ROLLBACK")
+            raise ValueError("Plan changed; review again")
         db.execute("UPDATE tasks SET state='running',updated=? WHERE id=?",(store.utc(),task_id))
         db.execute("COMMIT")
     steps=json.loads(row["steps_json"])
@@ -169,19 +192,24 @@ async def execute(task_id):
     state="completed"
     for index,step in enumerate(steps):
         try:
-            result=await tool(step["tool"],step["args"])
+            async with asyncio.timeout(150):
+                result=await tool(step["tool"],step["args"])
+            if step["tool"]=="sandbox_python" and (result.get("status")!="completed" or result.get("cleanup")!="destroyed"):
+                state="failed"
             text=json.dumps(result,ensure_ascii=False)
             # Keep durable results bounded and avoid raw secret-bearing provider dumps.
             if len(text)>16000:
                 result={"truncated":True,"preview":text[:15000]}
-            item={"index":index,"tool":step["tool"],"status":"completed","output":result}
+            item={"index":index,"tool":step["tool"],"status":state,"output":result}
         except Exception as exc:
             item={"index":index,"tool":step["tool"],"status":"failed","error":type(exc).__name__+": "+str(exc)[:240]}
             state="failed"
         results.append(item)
+        with store.connect() as db:
+            db.execute("UPDATE tasks SET results_json=?,updated=? WHERE id=? AND state='running'",(json.dumps(results),store.utc(),task_id))
         store.log(task_id,"step."+item["status"],{"index":index,"tool":step["tool"]})
         if state=="failed":break
-    proof=receipt(task_id,steps,results)
+    proof=receipt(task_id,row['objective'],steps,results,state)
     with store.connect() as db:
         db.execute("UPDATE tasks SET state=?,results_json=?,receipt=?,updated=? WHERE id=?",(state,json.dumps(results),json.dumps(proof),store.utc(),task_id))
     store.log(task_id,"task."+state,{"result_digest":proof["result_digest"]})

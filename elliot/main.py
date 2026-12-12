@@ -16,6 +16,8 @@ ROOT=Path(__file__).resolve().parent.parent
 @asynccontextmanager
 async def lifespan(app):
     store.init()
+    store.receipt_key()
+    agent.recover_interrupted()
     yield
 
 app=FastAPI(title="Elliot AI",description="A governed agent, API and MCP toolkit",version="0.1.0",lifespan=lifespan)
@@ -126,13 +128,26 @@ def task(tid:str):
     a=store.rows("SELECT * FROM tasks WHERE id=?",(tid,))
     if not a:raise HTTPException(404,"Task not found")
     x=a[0]; x["steps"]=json.loads(x.pop("steps_json"));x["results"]=json.loads(x.pop("results_json"));x["receipt"]=json.loads(x["receipt"]) if x["receipt"] else None;x["verified"]=agent.verify(tid)
+    x["approval_digest"]=agent.approval_digest(x["objective"],x["steps"])
     x["events"]=store.rows("SELECT kind,payload,created FROM events WHERE task_id=? ORDER BY id",(tid,))
     return x
 
 
+class Approval(BaseModel):
+    approval_digest:str=Field(pattern=r"^[a-f0-9]{64}$")
+
+class TypedPlan(BaseModel):
+    objective:str=Field(min_length=3,max_length=2500)
+    steps:list[dict]=Field(min_length=1,max_length=6)
+
+@app.post("/api/tasks/compose",dependencies=[Depends(auth)])
+def compose(body:TypedPlan):
+    try:return agent.create_plan(body.objective,body.steps)
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+
 @app.post("/api/tasks/{tid}/approve",dependencies=[Depends(auth)])
-async def approve(tid:str):
-    try:return await agent.execute(tid)
+async def approve(tid:str,body:Approval):
+    try:return await agent.execute(tid,body.approval_digest)
     except KeyError:raise HTTPException(404,"Task not found")
     except ValueError as exc:raise HTTPException(409,str(exc)) from exc
 

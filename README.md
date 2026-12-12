@@ -11,3 +11,9 @@ This is a recovered development baseline; further security, provider and browser
 ## External agent access
 
 Set a distinct `ELLIOT_MCP_KEY` (24+ characters). External MCP tools are restricted to deterministic arithmetic, numeric statistics and SHA-256. Memory writes and sandbox execution remain owner-only. Never share the operator credential. MCP supports a JSON-only 2025-03-26 handshake subset; independent client certification remains open.
+
+## Evidence and recovery
+
+The Work page supports owner-authored computation without an inference credential. Approvals bind the exact displayed plan digest. Receipts use a separate 0600 controller key, not the operator credential; back up the database and sibling .receipt-key together. On single-controller restart, running missions become interrupted; external effects may need manual reconciliation and are never automatically replayed. Controller HMAC is not independent verification or hardware attestation.
+
+Run only one worker process. Use private persistent storage, TLS and request/rate limiting at the edge. This is a single-operator release candidate, not a certified public multi-tenant service.

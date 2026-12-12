@@ -1,6 +1,7 @@
 """Fixed-host, bounded third-party adapters: no arbitrary URL from model output."""
 from __future__ import annotations
 import os
+import re
 import httpx
 from urllib.parse import quote
 
@@ -54,7 +55,7 @@ async def hf_models(query: str):
 
 
 async def hf_model_info(model_id: str):
-    if not 3 <= len(model_id) <= 160 or "/" not in model_id or any(c in model_id for c in "?#%\\"):
+    if not isinstance(model_id,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}",model_id):
         raise ValueError("Invalid model identifier")
     return await _get(HF_HUB + "/" + quote(model_id, safe="/"))
 
@@ -107,7 +108,7 @@ async def sandbox_python(code: str):
             r.raise_for_status()
             data = r.json()
             sandbox_id = data.get("id")
-            if not isinstance(sandbox_id,str) or not sandbox_id.startswith("sbx_") or len(sandbox_id)>100:
+            if not isinstance(sandbox_id,str) or not re.fullmatch(r"sbx_[A-Za-z0-9_-]{1,96}",sandbox_id):
                 raise IntegrationUnavailable("Provider returned invalid sandbox ID")
             command = "python3 -c " + shlex.quote(code)
             r = await client.post(base + "/" + sandbox_id + "/exec", headers=headers,

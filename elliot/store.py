@@ -1,6 +1,8 @@
 """Durable single-operator SQLite store. No SQL from models or user content."""
 from __future__ import annotations
 import json
+import secrets
+import stat
 import os
 import sqlite3
 import uuid
@@ -106,3 +108,23 @@ def add_message(thread_id, role, content):
 def log(task_id, kind, payload):
     with connect() as db:
         db.execute("INSERT INTO events(task_id,kind,payload,created) VALUES (?,?,?,?)", (task_id,kind,json.dumps(payload,sort_keys=True),utc()))
+
+def receipt_key():
+    """Separate persistent controller signing key; initialize before accepting work."""
+    path=db_path().with_suffix(".receipt-key")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    if not path.exists():
+        try:
+            fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        except FileExistsError:
+            pass
+        else:
+            with os.fdopen(fd,"wb") as f:
+                f.write(secrets.token_bytes(32))
+                f.flush()
+                os.fsync(f.fileno())
+    if not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_mode & 0o077:
+        raise RuntimeError("Receipt key must be a private regular file")
+    key=path.read_bytes()
+    if len(key)!=32: raise RuntimeError("Invalid receipt key; restore from backup")
+    return key
