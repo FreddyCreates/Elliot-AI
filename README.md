@@ -21,3 +21,7 @@ Run only one worker process. Use private persistent storage, TLS and request/rat
 ## Native bounded work graph
 
 The Work page's Parallel analysis action produces a reviewable numeric graph: sum, count, min and max branches, then a dependent mean. The original graph engine supports up to 12 typed nodes, width 4, depth 6, exact rational arithmetic, explicit references and algebraic checks before reporting a node. It runs in local threads, not separate VMs; it does not claim model reasoning or autonomous recursion. External MCP clients may call the same bounded read-only graph tool.
+
+## Portable proof
+
+Completed/failed/interrupted missions with valid internal receipts can export a signed evidence package from Work or `GET /api/tasks/{id}/export`. Pin the controller Ed25519 public key independently (`GET /api/proof/key`, owner access). Verify offline with `python -m elliot.proof task-proof.json --public-key <trusted-64-hex-key>`. The verifier checks the signed envelope, receipt digests, and graph algebraic postconditions without invoking graph execution. Other outcomes are signed controller records only. Protect and back up the separate `.proof-key` with the database and HMAC key. Do not share proof bundles containing private objectives or outputs unless intended.

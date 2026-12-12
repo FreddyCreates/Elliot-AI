@@ -14,7 +14,16 @@ LIMIT=10**15
 
 def parse(raw):
     if not isinstance(raw,str) or len(raw)>4500: raise ValueError("Graph exceeds input budget")
-    try: obj=json.loads(raw,parse_float=Fraction)
+    def bounded_decimal(s):
+        if len(s)>32: raise ValueError("Numeric token too long")
+        exp=re.search(r"[eE]([+-]?\d+)$",s)
+        if exp and abs(int(exp.group(1)))>18: raise ValueError("Numeric exponent too large")
+        return Fraction(s)
+    def bounded_int(s):
+        if len(s)>15: raise ValueError("Numeric token too long")
+        return int(s)
+    def reject_constant(s): raise ValueError("Nonfinite number")
+    try: obj=json.loads(raw,parse_float=bounded_decimal,parse_int=bounded_int,parse_constant=reject_constant)
     except (ValueError,TypeError,OverflowError) as exc: raise ValueError("Invalid graph JSON") from exc
     if not isinstance(obj,dict) or set(obj)!={"nodes"}: raise ValueError("Expected nodes object")
     nodes=obj["nodes"]

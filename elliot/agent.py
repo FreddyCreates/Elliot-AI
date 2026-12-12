@@ -106,7 +106,7 @@ def normalized_plan(payload):
     if not 1<=len(steps)<=6: raise ValueError("Plan requires 1–6 steps")
     clean=[]
     for step in steps:
-        if not isinstance(step,dict) or step.get("tool") not in TOOLS or not isinstance(step.get("args"),dict):
+        if not isinstance(step,dict) or not isinstance(step.get("tool"),str) or step.get("tool") not in TOOLS or not isinstance(step.get("args"),dict):
             raise ValueError("Plan contains an unapproved capability")
         name=step["tool"]
         required=TOOLS[name]["schema"].get("required",[])

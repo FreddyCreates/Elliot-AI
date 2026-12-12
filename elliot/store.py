@@ -109,9 +109,9 @@ def log(task_id, kind, payload):
     with connect() as db:
         db.execute("INSERT INTO events(task_id,kind,payload,created) VALUES (?,?,?,?)", (task_id,kind,json.dumps(payload,sort_keys=True),utc()))
 
-def receipt_key():
+def receipt_key(suffix=".receipt-key"):
     """Separate persistent controller signing key; initialize before accepting work."""
-    path=db_path().with_suffix(".receipt-key")
+    path=db_path().with_suffix(suffix)
     path.parent.mkdir(parents=True,exist_ok=True)
     if not path.exists():
         try:

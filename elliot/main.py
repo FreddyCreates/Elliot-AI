@@ -9,7 +9,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, Request, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from . import store, agent, integrations
+from . import store, agent, integrations, proof
 
 ROOT=Path(__file__).resolve().parent.parent
 
@@ -17,6 +17,7 @@ ROOT=Path(__file__).resolve().parent.parent
 async def lifespan(app):
     store.init()
     store.receipt_key()
+    proof.public_key()
     agent.recover_interrupted()
     yield
 
@@ -133,6 +134,15 @@ def task(tid:str):
     return x
 
 
+@app.get("/api/proof/key",dependencies=[Depends(auth)])
+def proof_key():return {"algorithm":"Ed25519","public_key":proof.public_key()}
+
+@app.get("/api/tasks/{tid}/export",dependencies=[Depends(auth)])
+def export_task(tid:str):
+    value=task(tid)
+    try:return proof.export(value)
+    except ValueError as exc:raise HTTPException(409,str(exc)) from exc
+
 class Approval(BaseModel):
     approval_digest:str=Field(pattern=r"^[a-f0-9]{64}$")
 
@@ -198,7 +208,7 @@ async def mcp(request:Request):
     except ValueError:return JSONResponse({"jsonrpc":"2.0","id":None,"error":{"code":-32700,"message":"Parse error"}},status_code=400)
     if not isinstance(data,dict) or data.get("jsonrpc")!="2.0" or not isinstance(data.get("method"),str):
         return JSONResponse({"jsonrpc":"2.0","id":None,"error":{"code":-32600,"message":"Invalid request"}},status_code=400)
-    method,params,rid=data["method"],data.get("params") or {},data.get("id")
+    method,params,rid=data["method"],data.get("params",{}),data.get("id")
     if not isinstance(params,dict) or (rid is not None and type(rid) not in (str,int)):
         return JSONResponse({"jsonrpc":"2.0","id":None,"error":{"code":-32600,"message":"Invalid request"}},status_code=400)
     if "id" not in data:return Response(status_code=202)
