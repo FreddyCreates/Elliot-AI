@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Elliot Intelligence Studio",
+  "short_name": "Elliot",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0d15",
+  "theme_color": "#0b0d15",
+  "icons": [
+    {
+      "src": "/assets/elliot-orb.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

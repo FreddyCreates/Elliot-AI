@@ -2,6 +2,7 @@ import './model-catalog.js';
 import {pipeline,env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 env.allowLocalModels=false;
 env.useBrowserCache=true;
+env.useWasmCache=true;
 if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;
 let generator,active;
 self.onmessage=async e=>{
@@ -13,7 +14,7 @@ self.onmessage=async e=>{
   if(!generator||active!==modelId){
    if(generator)await generator.dispose();
    generator=null;active=null;
-   generator=await pipeline('text-generation',model.repo,{device:'wasm',dtype:model.dtype,progress_callback:p=>self.postMessage({id,progress:p.status==='progress'?'Downloading '+model.label+' · '+Math.round(p.progress||0)+'%':model.label+' · '+p.status})});
+   generator=await pipeline('text-generation',model.repo,{device:'wasm',dtype:model.dtype,local_files_only:!navigator.onLine,progress_callback:p=>self.postMessage({id,progress:p.status==='progress'?'Downloading '+model.label+' · '+Math.round(p.progress||0)+'%':model.label+' · '+p.status})});
    active=modelId;loadMs=performance.now()-start;
   }
   if(loadOnly){self.postMessage({id,text:'',model:model.label});return}

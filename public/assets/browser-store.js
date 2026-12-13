@@ -26,7 +26,7 @@ async function infer(messages,max=180,loadOnly=false){if(activeInference)throw E
 })}finally{activeInference=false}}
 const H=globalThis.ElliotHarness;
 let manifest;
-async function capabilities(){if(!manifest){try{manifest=await remote('/api/public/capabilities')}catch(e){if(navigator.onLine)throw e;manifest={tools:[],features:[]}}}return manifest}
+async function capabilities(){if(!manifest){try{manifest=await remote('/api/public/capabilities')}catch(e){return {tools:[],features:['Local conversation','Local documents','Atomic Laboratory','Local benchmarks'],offline:true}}}return manifest}
 async function propose(objective,threadId){const cap=await capabilities();let steps=H.explicit(objective),source='runtime-routed explicit request';if(!steps){const raw=await infer([{role:'system',content:H.plannerPrompt(cap.tools)},{role:'user',content:objective}],300);try{steps=H.parse(raw,cap.tools)}catch(e){throw Error('Model did not produce a valid tool plan. No execution occurred. '+e.message)}source='model-proposed: '+models[selection].label}else steps=H.validate({steps},cap.tools);const t=await create(objective,steps);t.planner=source;t.model_id=selection;t.thread_id=threadId||null;save();return t}
 const task=id=>{const t=db.tasks.find(x=>x.id===id);if(!t)throw Error('Mission missing');return t};
 async function create(objective,steps){const p=await remote('/api/public/plan','POST',{objective,steps});const t={...p,id:uid('task'),created:now(),results:[],events:[{kind:'plan.proposed'}],verified:false};db.tasks.unshift(t);save();return t}
