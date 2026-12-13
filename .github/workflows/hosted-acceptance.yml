@@ -23,7 +23,7 @@ jobs:
           python - <<'PY'
           import json
           import httpx
-          from playwright.sync_api import sync_playwright
+          from playwright.sync_api import sync_playwright, expect
           base="https://elliot-ai-wine.vercel.app"
           with httpx.Client(base_url=base,timeout=30) as c:
               assert c.get("/health").json()["edition"]=="browser-workspace"
@@ -41,13 +41,15 @@ jobs:
               browser=p.chromium.launch()
               page=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
               page.goto(base,wait_until="domcontentloaded")
-              page.locator("#conn-caption").get_by_text("Device workspace · local storage",exact=True).wait_for(timeout=30000)
+              expect(page.locator("#conn-caption")).to_have_text("Device workspace · local storage",timeout=30000)
+              page.on("pageerror",lambda err:print("PAGE ERROR:",err))
+              page.on("console",lambda msg:print("BROWSER:",msg.text[:350]) if msg.type=="error" else None)
               page.screenshot(path="elliot-hosted-mobile.png")
               page.locator("#prompt").fill("What is the capital of France? Answer in one word.")
               page.locator("#send").click()
               page.locator(".message.elliot").last.wait_for(timeout=260000)
               answer=page.locator(".message.elliot").last.inner_text()
-              assert "Paris" in answer,answer
+              assert "Paris" in answer and "did not complete" not in answer,answer
               print("LIVE browser generated response:",answer[:200])
               page.screenshot(path="elliot-hosted-model.png")
               browser.close()
