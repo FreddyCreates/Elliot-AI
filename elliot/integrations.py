@@ -143,3 +143,31 @@ def status():
         "sandcovery": {"configured":bool(os.getenv("SANDCOVERY_API_KEY")),"live_verified":False,"mode":"requires operator-approved task and provider credits"},
         "mcp": {"configured":len(os.getenv("ELLIOT_MCP_KEY",""))>=24 and os.getenv("ELLIOT_MCP_KEY")!=os.getenv("ELLIOT_API_KEY"),"live_verified":False,"mode":"separate read-only computation credential; verify via client"}
     }
+
+_BROWSER_REPO = re.compile(r"onnx-community/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}")
+_BROWSER_FORMATS = {"q8":"onnx/model_quantized.onnx","q4":"onnx/model_q4.onnx","q4f16":"onnx/model_q4f16.onnx","fp16":"onnx/model_fp16.onnx","fp32":"onnx/model.onnx"}
+
+async def hf_browser_search(query):
+    rows=await _get(HF_HUB,params={"search":query,"author":"onnx-community","pipeline_tag":"text-generation","limit":24})
+    if not isinstance(rows,list):raise IntegrationUnavailable("Invalid Hub response")
+    out=[]
+    for row in rows[:24]:
+        if not isinstance(row,dict):continue
+        ident=row.get("id") or row.get("modelId")
+        if not isinstance(ident,str) or not _BROWSER_REPO.fullmatch(ident) or row.get("pipeline_tag")!="text-generation" or row.get("private") or row.get("gated"):continue
+        out.append({"id":ident,"downloads":row.get("downloads") if type(row.get("downloads")) is int else 0})
+    return out
+
+async def hf_browser_descriptor(model):
+    if not isinstance(model,str) or not _BROWSER_REPO.fullmatch(model):raise ValueError("Only public ONNX Community models can be imported")
+    info=await _get(HF_HUB+"/"+quote(model,safe="/"))
+    if not isinstance(info,dict):raise IntegrationUnavailable("Invalid Hub response")
+    revision=info.get("sha")
+    if info.get("private") or info.get("gated") or info.get("pipeline_tag")!="text-generation" or not isinstance(revision,str) or not re.fullmatch(r"[a-f0-9]{40}",revision):raise ValueError("Public text-generation model with immutable revision required")
+    siblings=info.get("siblings")
+    if not isinstance(siblings,list):raise ValueError("Missing file manifest")
+    names={s.get("rfilename") for s in siblings if isinstance(s,dict) and isinstance(s.get("rfilename"),str)}
+    if not {"config.json","tokenizer.json"}<=names:raise ValueError("Missing tokenizer or configuration")
+    formats=[k for k,v in _BROWSER_FORMATS.items() if v in names]
+    if not formats:raise ValueError("No recognized ONNX precision file")
+    return {"repo":model,"revision":revision,"formats":formats,"status":"candidate; test by loading"}

@@ -1,0 +1,5 @@
+# Elliot offline workspace
+
+This implementation caches the app shell and pinned CDN runtime assets with a service worker. Transformers.js caches model weights independently. Select and prepare a model while online, then use the browser's install menu or Safari Add to Home Screen. Offline model generation requires all runtime and weight assets to remain available; browser storage eviction, device memory, and private browsing can prevent this. Offline preparation records only a successful load, not proof of offline inference. Cloud Python, MCP, Hugging Face discovery and Wellknown still require internet. Imported safetensors, notes, local document retrieval and atomic reference experiments remain on device. No provider credentials or API responses are service-worker cached.
+
+The current candidate also adds pinned Hub metadata discovery and a cold-worker inference probe. A successful local-files-only probe while online is not full network-disconnected verification. Browser caches can be evicted. No hosted compute is presented as offline.
