@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parent
 app=FastAPI(title="Elliot Intelligence Studio",version="0.2.0")
 if (ROOT/"public"/"assets").is_dir():
     app.mount("/assets",StaticFiles(directory=ROOT/"public"/"assets"),name="assets")
-TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph"}
+TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph","matrix_multiply","attention_block","vector_rank"}
 
 @app.middleware("http")
 async def headers(request, call_next):
@@ -57,7 +57,7 @@ def tool_catalog():
 
 @app.get("/api/public/capabilities")
 def capabilities():
-    return {"name":"Elliot AI","version":"0.3.0","tools":tool_catalog(),"mcp":"/mcp","execution":"/api/public/execute","approval":"Exact plan digest; browser user review","storage":"device-local","remote_workers":False,"features":["Conversation","Reviewed Python computations","Numeric dependency graphs","Vault notes","Model discovery","Agent discovery"]}
+    return {"name":"Elliot AI","version":"0.3.0","tools":tool_catalog(),"mcp":"/mcp","execution":"/api/public/execute","approval":"Exact plan digest; browser user review","storage":"device-local","remote_workers":False,"features":["Conversation","Reviewed Python computations","Numeric dependency graphs","MatDaemon matrix multiplication, attention and vector ranking","Vault notes","Model discovery","Agent discovery"]}
 
 @app.post("/api/public/plan")
 def plan(body:Plan):
