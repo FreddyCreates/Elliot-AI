@@ -1,0 +1,54 @@
+"use strict";
+(()=>{
+const dbkey='elliot.device.v1';
+let db;
+try{db=JSON.parse(localStorage.getItem(dbkey)||'null')}catch{}
+if(!db||!Array.isArray(db.threads)||!Array.isArray(db.tasks)||!Array.isArray(db.memories))db={threads:[],tasks:[],memories:[]};
+const save=()=>localStorage.setItem(dbkey,JSON.stringify(db));
+const uid=p=>p+'_'+crypto.randomUUID().replaceAll('-','').slice(0,20);
+const now=()=>new Date().toISOString();
+const roles=[['Elliot','Orchestrator','Plans bounded work and produces evidence.'],['Scout','Discovery','Finds external capabilities.'],['Architect','Engineering','Structures problems into reviewable work.'],['Auditor','Verifier','Checks outputs and limitations.']].map(([name,role,summary])=>({id:name.toLowerCase(),name,role,summary,status:'role profile'}));
+async function remote(path,method='GET',body){const r=await fetch(path,{method,headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const v=await r.json();if(!r.ok)throw Error(typeof v.detail==='string'?v.detail:'Service rejected request: '+r.status);return v}
+let worker,sequence=0;
+async function infer(messages,max=180){return new Promise((resolve,reject)=>{
+ if(!worker)worker=new Worker('/assets/model-worker.js',{type:'module'});
+ const id=++sequence;const status=document.getElementById('model-pill');
+ status.textContent='Loading local model…';
+ const timeout=setTimeout(()=>{worker.terminate();worker=null;reject(Error('Local model timed out; try a desktop browser or faster connection.'))},240000);
+ const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){status.textContent=e.data.progress;return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){status.textContent='Model error';reject(Error(e.data.error));return}status.textContent='SmolLM2 · on device';resolve(e.data.text)};
+ const onError=()=>{clearTimeout(timeout);worker.terminate();worker=null;status.textContent='Model unavailable';reject(Error('Model runtime could not load. Check connection and browser support.'))};
+ worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});worker.postMessage({id,messages,max});
+})}
+const task=id=>{const t=db.tasks.find(x=>x.id===id);if(!t)throw Error('Mission missing');return t};
+async function create(objective,steps){const p=await remote('/api/public/plan','POST',{objective,steps});const t={...p,id:uid('task'),created:now(),results:[],events:[{kind:'plan.proposed'}],verified:false};db.tasks.unshift(t);save();return t}
+async function request(path,method,body){
+ if(path==='/api/agents')return roles;
+ if(path==='/api/threads')return db.threads.map(({messages,...x})=>x);
+ if(path.startsWith('/api/threads/')){const t=db.threads.find(x=>x.id===path.split('/')[3]);return t?.messages||[]}
+ if(path==='/api/chat'){
+   let t=db.threads.find(x=>x.id===body.thread_id);if(!t){t={id:uid('thr'),title:body.content.slice(0,75),created:now(),updated:now(),messages:[]};db.threads.unshift(t)}
+   t.messages.push({role:'user',content:body.content});t.updated=now();save();
+   const text=await infer([{role:'system',content:'You are Elliot, a helpful assistant. Do not claim external actions. Answer concisely.'},...t.messages.slice(-6).map(x=>({role:x.role,content:x.content.slice(0,2000)}))]);
+   t.messages.push({role:'assistant',content:text});save();return {thread_id:t.id,content:text,model:'SmolLM2-135M-Instruct',execution:'browser-local'};
+ }
+ if(path==='/api/tasks')return db.tasks;
+ if(path==='/api/tasks/compose')return create(body.objective,body.steps);
+ if(path==='/api/tasks/plan'){
+   const text=await infer([{role:'system',content:'Return only JSON {"steps":[{"tool":"calculate","args":{"expression":"2+2"},"reason":"why"}]}. Allowed tools calculate(expression), summarize_numbers(values_json), sha256_text(text), compute_graph(graph_json). No external effects. Use exact JSON, 1 to 3 steps.'},{role:'user',content:body.objective}],250);
+   let parsed;try{parsed=JSON.parse(text.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\x60\x60\x60$/,''))}catch{throw Error('The small local model did not produce valid tool JSON. Use Work to author a computation directly.')}
+   return create(body.objective,parsed.steps);
+ }
+ if(path.startsWith('/api/tasks/')){
+   const [,,,id,action]=path.split('/');const t=task(id);
+   if(action==='approve'){if(t.state!=='awaiting_approval')throw Error('Already processed');if(t.approval_digest!==body.approval_digest)throw Error('Plan changed');const result=await remote('/api/public/execute','POST',{objective:t.objective,steps:t.steps,approval_digest:body.approval_digest});Object.assign(t,result,{verified:false});t.events.push({kind:'task.'+t.state});save();return t}
+   if(action==='export'){if(!t.receipt)throw Error('No result');return t}
+   return t;
+ }
+ if(path==='/api/memory'){if(method==='POST'){const n={...body,id:uid('mem'),created:now()};db.memories.unshift(n);save();return n}return db.memories}
+ if(path==='/api/integrations')return {huggingface:{configured:true,live_verified:false,mode:'Browser model; downloads on first use'},wellknown:{configured:true,live_verified:false,mode:'Live public discovery request; verify on use'},mcp:{configured:true,live_verified:false,mode:'Public deterministic Python tools at /mcp'},sandcovery:{configured:false,live_verified:false,mode:'Private controller only; no sandbox execution in this edition'}};
+ if(path.startsWith('/api/huggingface/models?'))return remote(path.replace('/api/huggingface/models','/api/public/models'));
+ if(path.startsWith('/api/wellknown/search?'))return remote(path.replace('/api/wellknown/search','/api/public/discover'));
+ throw Error('Unavailable in device workspace');
+}
+window.elliotBrowser={request};
+})();

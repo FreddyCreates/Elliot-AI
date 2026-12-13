@@ -25,3 +25,7 @@ The Work page's Parallel analysis action produces a reviewable numeric graph: su
 ## Portable proof
 
 Completed/failed/interrupted missions with valid internal receipts can export a signed evidence package from Work or `GET /api/tasks/{id}/export`. Pin the controller Ed25519 public key independently (`GET /api/proof/key`, owner access). Verify offline with `python -m elliot.proof task-proof.json --public-key <trusted-64-hex-key>`. The verifier checks the signed envelope, receipt digests, and graph algebraic postconditions without invoking graph execution. Other outcomes are signed controller records only. Protect and back up the separate `.proof-key` with the database and HMAC key. Do not share proof bundles containing private objectives or outputs unless intended.
+
+## Vercel device workspace
+
+Hosted app.py uses browser-local conversations and notes (not cloud synced), SmolLM2-135M-Instruct ONNX inference on first use, and stateless public deterministic Python/MCP tools. Work graph results have unsigned digests and mathematical checks. The durable private controller and its Ed25519 signed evidence remain available via elliot.main. Remote workers are not exposed publicly. Browser model quality and performance depend on device and network. Live acceptance required.
