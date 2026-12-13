@@ -32,8 +32,8 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install -r requirements-dev.txt playwright
-      - run: python -m playwright install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python -m playwright install chromium
+      - run: sudo apt-get install -y ffmpeg
       - run: python tests/browser_smoke.py
       - run: python scripts/browser_smoke.py
       - uses: actions/upload-artifact@v4
@@ -57,7 +57,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install -r requirements-dev.txt playwright
-      - run: python -m playwright install --with-deps chromium
+      - run: python -m playwright install chromium
       - run: python tests/offline_model_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
