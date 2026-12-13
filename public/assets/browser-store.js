@@ -9,15 +9,16 @@ const uid=p=>p+'_'+crypto.randomUUID().replaceAll('-','').slice(0,20);
 const now=()=>new Date().toISOString();
 const roles=[['Elliot','Orchestrator','Plans bounded work and produces evidence.'],['Scout','Discovery','Finds external capabilities.'],['Architect','Engineering','Structures problems into reviewable work.'],['Auditor','Verifier','Checks outputs and limitations.']].map(([name,role,summary])=>({id:name.toLowerCase(),name,role,summary,status:'role profile'}));
 async function remote(path,method='GET',body){const r=await fetch(path,{method,headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const v=await r.json();if(!r.ok)throw Error(typeof v.detail==='string'?v.detail:'Service rejected request: '+r.status);return v}
-let worker,sequence=0;
-async function infer(messages,max=180){return new Promise((resolve,reject)=>{
+let worker,sequence=0,loaded=false;
+function modelStatus(value){document.getElementById('model-pill').textContent=value;document.getElementById('model-progress').textContent=value;}
+async function infer(messages,max=180,loadOnly=false){return new Promise((resolve,reject)=>{
  if(!worker)worker=new Worker('/assets/model-worker.js',{type:'module'});
  const id=++sequence;const status=document.getElementById('model-pill');
- status.textContent='Loading local model…';
- const timeout=setTimeout(()=>{worker.terminate();worker=null;reject(Error('Local model timed out; try a desktop browser or faster connection.'))},240000);
- const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){status.textContent=e.data.progress;return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){status.textContent='Model error';reject(Error(e.data.error));return}status.textContent='SmolLM2 · on device';resolve(e.data.text)};
- const onError=()=>{clearTimeout(timeout);worker.terminate();worker=null;status.textContent='Model unavailable';reject(Error('Model runtime could not load. Check connection and browser support.'))};
- worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});worker.postMessage({id,messages,max});
+ modelStatus(loaded?'Elliot is thinking…':'Loading local model…');
+ const timeout=setTimeout(()=>{worker.terminate();worker=null;loaded=false;modelStatus('Model timed out. Retry on a faster connection.');reject(Error('Local model timed out; try a desktop browser or faster connection.'))},240000);
+ const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){modelStatus(e.data.progress);return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){modelStatus('Model error: '+e.data.error);reject(Error(e.data.error));return}loaded=true;modelStatus('SmolLM2 · on device');resolve(e.data.text||'')};
+ const onError=()=>{clearTimeout(timeout);worker.terminate();worker=null;loaded=false;modelStatus('Model runtime unavailable. Retry.');reject(Error('Model runtime could not load. Check connection and browser support.'))};
+ worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});worker.postMessage({id,messages,max,loadOnly});
 })}
 const task=id=>{const t=db.tasks.find(x=>x.id===id);if(!t)throw Error('Mission missing');return t};
 async function create(objective,steps){const p=await remote('/api/public/plan','POST',{objective,steps});const t={...p,id:uid('task'),created:now(),results:[],events:[{kind:'plan.proposed'}],verified:false};db.tasks.unshift(t);save();return t}
@@ -50,5 +51,5 @@ async function request(path,method,body){
  if(path.startsWith('/api/wellknown/search?'))return remote(path.replace('/api/wellknown/search','/api/public/discover'));
  throw Error('Unavailable in device workspace');
 }
-window.elliotBrowser={request};
+window.elliotBrowser={request,warmup:()=>infer([],1,true)};
 })();
