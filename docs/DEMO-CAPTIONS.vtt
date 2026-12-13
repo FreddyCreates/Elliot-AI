@@ -1,0 +1,81 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000
+ELLIOT AI
+Agent Studio & Tool API
+
+00:00:06.000 --> 00:00:15.000
+An operator approves the exact mission.
+Elliot records what actually executes.
+
+00:00:15.000 --> 00:00:25.000
+Operations teams need a result they can trace back
+to specific inputs and calculations.
+
+00:00:25.000 --> 00:00:35.000
+A recorded run supports review today
+and replay after the session ends.
+
+00:00:35.000 --> 00:00:47.000
+Six typed recipes cover cost, latency, evaluation samples,
+sales, quality measurements and campaign comparisons.
+
+00:00:47.000 --> 00:01:00.000
+Each recipe builds an explicit tool graph.
+The example data is synthetic and editable.
+
+00:01:00.000 --> 00:01:12.000
+Studio and the HTTP API share the mission runtime.
+Other agents can reuse the Python tools through MCP.
+
+00:01:12.000 --> 00:01:23.000
+The operator reviews the specification before approving it.
+SQLite preserves the execution record.
+
+00:01:23.000 --> 00:01:37.000
+Actual browser recording, shown at half speed.
+The selected latency recipe runs real Python tools.
+
+00:01:37.000 --> 00:01:50.440
+This recorded workflow uses the native engine.
+The separate real model validation appears later.
+
+00:01:50.440 --> 00:02:02.000
+Current sample: 120, 240, 310 and 180 milliseconds.
+Mean: 212.5 ms. Sample 95th percentile: 299.5 ms.
+
+00:02:02.000 --> 00:02:12.440
+One of four observations exceeds 250 milliseconds.
+The execution trace records five committed tool nodes.
+
+00:02:12.440 --> 00:02:22.440
+The API publishes typed recipe and mission endpoints.
+MCP offers structured access to the same tool implementations.
+
+00:02:22.440 --> 00:02:32.440
+Create a mission, approve its exact fingerprint,
+then advance execution and inspect the proof.
+
+00:02:32.440 --> 00:02:42.440
+A separate real Qwen3-0.6B CPU run called
+elliot_summarize with the values [10, 20, 30].
+
+00:02:42.440 --> 00:02:52.440
+Python returned mean 20 and count 3; the model returned the correct mean.
+Hosted Hugging Face inference remains contract tested.
+
+00:02:52.440 --> 00:03:02.440
+A signed export binds the approved specification
+to recorded tool arguments and results.
+
+00:03:02.440 --> 00:03:12.440
+Replay checks the deterministic calculations.
+Trust the expected signing key separately.
+
+00:03:12.440 --> 00:03:21.000
+Elliot is built for developers embedding inspectable
+analysis in their operational applications.
+
+00:03:21.000 --> 00:03:30.000
+Try a workflow. Inspect the trace. Verify the export.
+github.com/FreddyCreates/Elliot-AI

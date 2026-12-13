@@ -1,3 +1,5 @@
+> Historical review notes. The owner subsequently authorized finishing and merging this release. See [current validation](RELEASE-VALIDATION.md) and [release status](RELEASE-GATES.md) for the latest evidence and remaining deployment/submission steps.
+
 # Elliot Studio 0.3 — Durable workflow runtime
 
 Review candidate, December 13, 2026. No remote repository mutations, merges, deployments, paid inference or competition submissions were made in this iteration.
@@ -65,3 +67,4 @@ node --check elliot/studio/static/studio.js
 ## Release gates
 
 Review approval and application to current repository head; combined regression and browser tests on exact candidate; official external MCP client compatibility; explicit live HF authorization and validation; isolated arbitrary Python sandbox (existing Sandcovery adapter is in the original app, not verified here); separate worker processes if needed; security review, persistent hosted environment, approval for deployment. No automatic publication or submission. No claim of full multi-agent autonomy, independent VM execution, certified model inference or multi-tenant production readiness.
+

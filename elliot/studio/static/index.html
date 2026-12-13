@@ -64,7 +64,7 @@
             <div id="result-cards" class="result-grid" hidden></div>
             <details id="scope-details" class="disclosure"><summary>Review exact mission scope <span id="scope-short" class="mono"></span></summary><pre id="scope"></pre><p id="scope-hash" class="mono muted"></p></details>
             <div id="actions" class="actions"></div>
-            <div id="final-box" hidden><h3>Mission output</h3><p id="final-text" class="output"></p></div>
+            <div id="final-box" hidden><h3>Mission output</h3><p id="final-text" class="output"></p><details id="workflow-output-details" class="disclosure" hidden><summary>Inspect exact workflow result JSON</summary><pre id="workflow-output"></pre></details></div>
             <div id="receipt-box" class="receipt-box" hidden><div class="section-heading"><h3>Execution receipt</h3><span id="receipt-status" class="tag"></span></div><p class="hint">The inputs, tool results and completion state are bound to this run.</p><div class="actions"><button id="download-proof" class="primary">Export signed proof <span aria-hidden="true">↓</span></button><button id="download" class="secondary">Export evidence JSON</button><button id="download-key" class="secondary">Export public key</button></div><details class="disclosure"><summary>Receipt details</summary><pre id="receipt"></pre></details><p class="hint">Pin the controller public key separately before verifying. A signature proves origin and integrity, not independent truth.</p></div>
           </div>
         </section>

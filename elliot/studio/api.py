@@ -136,7 +136,7 @@ def create_app(runtime=None):
     @app.get('/api/status',dependencies=[Depends(owner)])
     def status():
         r=engine()
-        provider={'kind':r.provider.kind,'label':r.provider.label,'configured':r.provider.configured,'model':r.provider.model,'tool_calling':True,'live_verified':False}
+        provider={'kind':r.provider.kind,'label':r.provider.label,'configured':r.provider.configured,'model':r.provider.model,'tool_calling':True,'live_verified':False,'completed_run':r.latest_completed_model_run()}
         return {'native_python':'available','provider':provider,'hf':{'configured':r.provider.configured and r.provider.kind=='huggingface','model':r.provider.model if r.provider.kind=='huggingface' else '', 'live_verified':False},'mcp':{'configured':len(os.getenv('ELLIOT_MCP_KEY',''))>=24 and os.getenv('ELLIOT_MCP_KEY')!=os.getenv('ELLIOT_API_KEY'),'versions':list(VERSIONS)},'tools':schemas(),'storage':'sqlite-wal','scope':'single operator'}
     @app.get('/api/use-cases',dependencies=[Depends(owner)],tags=['Use cases'])
     def list_use_cases():

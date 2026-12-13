@@ -154,6 +154,27 @@ class Runtime:
         with self.db() as c:
             return [{'id':r['id'],'goal':json.loads(r['spec'])['goal'],'mode':json.loads(r['spec'])['mode'],'state':r['state'],'updated':r['updated']} for r in c.execute('SELECT * FROM studio_missions ORDER BY updated DESC LIMIT 100')]
 
+    def latest_completed_model_run(self):
+        """A recorded successful run for this configuration, not provider attestation.
+
+        Require an intact controller receipt, actual committed tool results, and
+        a model final event. Tests may inject model transports, so this record
+        intentionally does not claim independently verified inference hardware.
+        """
+        if not self.provider.configured: return None
+        identity=self.provider.identity
+        with self.db() as c:
+            candidates=[dict(row) for row in c.execute("SELECT id,spec FROM studio_missions WHERE state='completed' ORDER BY updated DESC LIMIT 100")]
+        for candidate in candidates:
+            spec=json.loads(candidate['spec'])
+            if spec.get('mode')!='hf' or spec.get('provider')!=identity: continue
+            mission=self.get(candidate['id'])
+            kinds=[event['kind'] for event in mission['events']]
+            if mission['receipt_valid'] and 'model.exchange' in kinds and 'tool.result' in kinds and 'model.final' in kinds:
+                return {'id':mission['id'],'completed_at':mission['updated'],'model':spec['model'],
+                        'provider':identity,'tool_results':kinds.count('tool.result'),'verification':'controller_receipt'}
+        return None
+
     def get(self,mid):
         with self.db() as c:
             c.execute('BEGIN')

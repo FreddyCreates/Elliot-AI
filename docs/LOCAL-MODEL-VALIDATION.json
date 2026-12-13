@@ -1,0 +1,273 @@
+{
+  "kind": "actual_local_cpu_inference",
+  "model_repository": "Qwen/Qwen3-0.6B-GGUF",
+  "model_revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+  "model_file": "Qwen3-0.6B-Q8_0.gguf",
+  "model_sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "runtime": "llama.cpp 1.1.1-dev build13159 commitfad91a8ee",
+  "runtime_asset_sha256": "db9074474e106a968d025f20161c5b259941463a9c7085ff50207d4b07c65a8d",
+  "cpu_threads": 1,
+  "context_size": 4096,
+  "turn_seconds": [
+    19.5034,
+    14.4711
+  ],
+  "total_seconds": 33.9756,
+  "state": "completed",
+  "receipt_valid": true,
+  "portable_verification": {
+    "valid": true,
+    "signature_verified": true,
+    "tools_replayed": 1,
+    "workflow_trace_verified": null,
+    "state": "completed",
+    "limitation": "Controller signature and deterministic replay, not independent model or hardware attestation."
+  },
+  "hosted_inference_calls": 0,
+  "controller_public_key": "b80faa8b796d105b432ca7f5ad909598f0a728e3a07fff15b391f5201f12db0a",
+  "validation_scope": "One simple data-summary mission against one pinned local model and CPU server build. This is not a general model quality or throughput benchmark and does not verify hosted Hugging Face inference.",
+  "input": {
+    "goal": "Call elliot_summarize once with the supplied values. After the tool result, output only the mean as a number. No explanation and no further tool calls.",
+    "values": [
+      10,
+      20,
+      30
+    ],
+    "evidence": "Local CPU test. /no_think"
+  },
+  "tool_results": [
+    {
+      "arguments": {
+        "values": [
+          10,
+          20,
+          30
+        ]
+      },
+      "call_id": "z0ddsFOn7ZslDnIqk9L7yTGR51pnvttv",
+      "name": "elliot_summarize",
+      "output": {
+        "count": 3,
+        "maximum": 30,
+        "mean": 20,
+        "median": 20,
+        "minimum": 10,
+        "population_stdev": 8.16496580927726,
+        "sum": 60.0
+      }
+    }
+  ],
+  "final": "The mean of the values is 20. The observations are 10, 20, and 30. The limitations include the data being a set of three numbers and the use of the mean as the central tendency.",
+  "completed_at": "2026-12-13T15:01:30.484157+00:00",
+  "earlier_attempt": {
+    "cpu_threads": 4,
+    "state": "failed",
+    "turn_seconds": [
+      17.6571,
+      30.0995
+    ],
+    "total_seconds": 47.7568,
+    "receipt_valid": true,
+    "tool_results_committed": 1,
+    "failure": "Local model request failed; no answer fabricated",
+    "explanation": "With four CPU threads, the initial valid tool call completed but the final provider request exceeded the unchanged30-second HTTP timeout. A new mission with a shorter output request and one CPU thread completed. No runtime limits were relaxed."
+  },
+  "sources": {
+    "weights": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fefcc72300e3a2ad315e1317431b06b590a",
+    "runtime_release": "https://github.com/ggml-org/llama.cpp/releases/tag/b13159"
+  },
+  "server_arguments": [
+    "--model",
+    "Qwen3-0.6B-Q8_0.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "18147",
+    "--alias",
+    "qwen3-0.6b-local",
+    "--threads",
+    "1",
+    "--ctx-size",
+    "4096",
+    "--parallel",
+    "1",
+    "--n-gpu-layers",
+    "0",
+    "--jinja",
+    "--reasoning",
+    "off",
+    "--reasoning-budget",
+    "0"
+  ],
+  "proof": {
+    "schema": "elliot.studio.portable.v1",
+    "public_key": "b80faa8b796d105b432ca7f5ad909598f0a728e3a07fff15b391f5201f12db0a",
+    "mission": {
+      "id": "mis_7e0fb1362cb747d698df76b1b6b63e5d",
+      "spec": {
+        "evidence": "Local CPU test. /no_think",
+        "goal": "Call elliot_summarize once with the supplied values. After the tool result, output only the mean as a number. No explanation and no further tool calls.",
+        "input_fingerprint": {
+          "bytes": 73,
+          "sha256": "831f8de6cf299098f1a666f9a0c0c54139f7833367c2e1fa24f191ea03698224"
+        },
+        "limit": null,
+        "max_turns": 6,
+        "mode": "hf",
+        "model": "qwen3-0.6b-local",
+        "provider": {
+          "endpoint": "http://127.0.0.1:18147/v1/chat/completions",
+          "kind": "local",
+          "model": "qwen3-0.6b-local"
+        },
+        "values": [
+          10,
+          20,
+          30
+        ]
+      },
+      "spec_sha256": "a4a235cbdb603ab82ae4b0b34bc29e20beb567600c145997f441be9eb2f414f8",
+      "state": "completed",
+      "turns": 2,
+      "events": [
+        {
+          "seq": 1,
+          "kind": "mission.proposed",
+          "payload": {
+            "spec_sha256": "a4a235cbdb603ab82ae4b0b34bc29e20beb567600c145997f441be9eb2f414f8"
+          },
+          "created": "2026-12-13T15:00:56.510461+00:00"
+        },
+        {
+          "seq": 2,
+          "kind": "mission.approved",
+          "payload": {
+            "max_turns": 6,
+            "model": "qwen3-0.6b-local",
+            "spec_sha256": "a4a235cbdb603ab82ae4b0b34bc29e20beb567600c145997f441be9eb2f414f8"
+          },
+          "created": "2026-12-13T15:00:56.511440+00:00"
+        },
+        {
+          "seq": 3,
+          "kind": "turn.claimed",
+          "payload": {
+            "turn": 1
+          },
+          "created": "2026-12-13T15:00:56.512743+00:00"
+        },
+        {
+          "seq": 4,
+          "kind": "model.exchange",
+          "payload": {
+            "messages": [
+              {
+                "content": "",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "function": {
+                      "arguments": "{\"values\":[10,20,30]}",
+                      "name": "elliot_summarize"
+                    },
+                    "id": "z0ddsFOn7ZslDnIqk9L7yTGR51pnvttv",
+                    "type": "function"
+                  }
+                ]
+              },
+              {
+                "content": "{\"count\":3,\"maximum\":30,\"mean\":20,\"median\":20,\"minimum\":10,\"population_stdev\":8.16496580927726,\"sum\":60.0}",
+                "role": "tool",
+                "tool_call_id": "z0ddsFOn7ZslDnIqk9L7yTGR51pnvttv"
+              }
+            ],
+            "meta": {
+              "provider": "local",
+              "provider_response_id": "chatcmpl-b2GALUUnWvVEskofhfbB4PxSbECbknoC",
+              "reported_model": "qwen3-0.6b-local",
+              "usage": {
+                "completion_tokens": 33,
+                "prompt_tokens": 509,
+                "total_tokens": 542
+              }
+            }
+          },
+          "created": "2026-12-13T15:01:16.012896+00:00"
+        },
+        {
+          "seq": 5,
+          "kind": "tool.result",
+          "payload": {
+            "arguments": {
+              "values": [
+                10,
+                20,
+                30
+              ]
+            },
+            "call_id": "z0ddsFOn7ZslDnIqk9L7yTGR51pnvttv",
+            "name": "elliot_summarize",
+            "output": {
+              "count": 3,
+              "maximum": 30,
+              "mean": 20,
+              "median": 20,
+              "minimum": 10,
+              "population_stdev": 8.16496580927726,
+              "sum": 60.0
+            }
+          },
+          "created": "2026-12-13T15:01:16.012970+00:00"
+        },
+        {
+          "seq": 6,
+          "kind": "turn.claimed",
+          "payload": {
+            "turn": 2
+          },
+          "created": "2026-12-13T15:01:16.019227+00:00"
+        },
+        {
+          "seq": 7,
+          "kind": "model.final",
+          "payload": {
+            "meta": {
+              "provider": "local",
+              "provider_response_id": "chatcmpl-hUY9LpAoQaauRx6OKNeVNvBo7KhcN8FV",
+              "reported_model": "qwen3-0.6b-local",
+              "usage": {
+                "completion_tokens": 49,
+                "prompt_tokens": 607,
+                "total_tokens": 656
+              }
+            }
+          },
+          "created": "2026-12-13T15:01:30.483380+00:00"
+        },
+        {
+          "seq": 8,
+          "kind": "mission.completed",
+          "payload": {
+            "final_sha256": "584bcdcc40fbcab7b41faf4af325e017ca2eafb5247e363be8d92511c36df050"
+          },
+          "created": "2026-12-13T15:01:30.484148+00:00"
+        }
+      ],
+      "final": "The mean of the values is 20. The observations are 10, 20, and 30. The limitations include the data being a set of three numbers and the use of the mean as the central tendency.",
+      "receipt": {
+        "events_sha256": "ad2c48f2b2fad71c4dc74bee5939bf2100aa8f3a775838e3ca08230b8b80ec02",
+        "final_sha256": "584bcdcc40fbcab7b41faf4af325e017ca2eafb5247e363be8d92511c36df050",
+        "hmac_sha256": "a9564504e8e23c6a72452f46b1a2abfcfa1bd7e0ba23c1e06ca728d6e2782c3a",
+        "mission_id": "mis_7e0fb1362cb747d698df76b1b6b63e5d",
+        "spec_sha256": "a4a235cbdb603ab82ae4b0b34bc29e20beb567600c145997f441be9eb2f414f8",
+        "state": "completed",
+        "turns": 2,
+        "version": "elliot.studio.receipt.v1"
+      },
+      "receipt_valid": true,
+      "lease_expired": false,
+      "updated": "2026-12-13T15:01:30.484157+00:00"
+    },
+    "signature": "5fdf69b4b9033fa66682153e45d5925e59da1475bb1c83ca0588844370aa0896b408892f06a4b93c7028ea92978d55bae65b402051b5d5adee5df698ddc46f0b"
+  }
+}

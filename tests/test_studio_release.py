@@ -133,6 +133,9 @@ def test_local_provider_roundtrip_and_approval_binding(runtime,monkeypatch):
     m=asyncio.run(runtime.advance(m['id']));assert m['state']=='ready'
     m=asyncio.run(runtime.advance(m['id']));assert m['state']=='completed' and m['receipt_valid']
     assert len(requests)==2
+    recorded=runtime.latest_completed_model_run()
+    assert recorded['id']==m['id'] and recorded['tool_results']==1 and recorded['verification']=='controller_receipt'
+    assert TestClient(create_app(runtime)).get('/api/status',headers=AUTH).json()['provider']['completed_run']==recorded
     assert 'local-contract-key' not in json.dumps(m)
     assert portable.check(portable.export(runtime,m['id']),portable.public_key(runtime))['valid']
     m=runtime.create('Summarize again','hf',[10,20,30],None,'')
@@ -141,8 +144,27 @@ def test_local_provider_roundtrip_and_approval_binding(runtime,monkeypatch):
     monkeypatch.setenv('ELLIOT_LOCAL_BASE_URL','http://127.0.0.1:11434/v1')
     runtime.approve(m['id'],m['spec_sha256'])
     monkeypatch.setenv('ELLIOT_LOCAL_MODEL','changed-model')
+    assert runtime.latest_completed_model_run() is None
     m=asyncio.run(runtime.advance(m['id']))
     assert m['state']=='failed' and 'provider changed' in m['final'] and len(requests)==2
+
+
+def test_completed_run_requires_valid_receipt(runtime,monkeypatch):
+    monkeypatch.setenv('ELLIOT_HF_MODEL','contract/model');monkeypatch.setenv('HF_TOKEN','contract-token')
+    calls=[]
+    def handler(req):
+        calls.append(req)
+        message=({'tool_calls':[{'id':'stats','type':'function','function':{'name':'elliot_summarize','arguments':'{"values":[1,2,3]}'}}]}
+                 if len(calls)==1 else {'content':'Contract fixture final.'})
+        return httpx.Response(200,json={'choices':[{'message':message}]})
+    runtime.provider=HuggingFace(httpx.MockTransport(handler))
+    m=runtime.create('Summarize observations','hf',[1,2,3],None,'')
+    assert runtime.latest_completed_model_run() is None
+    runtime.approve(m['id'],m['spec_sha256'])
+    asyncio.run(runtime.advance(m['id']));assert runtime.latest_completed_model_run() is None
+    m=asyncio.run(runtime.advance(m['id']));assert runtime.latest_completed_model_run()['id']==m['id']
+    with runtime.db() as db:db.execute('UPDATE studio_missions SET final=? WHERE id=?',('tampered',m['id']))
+    assert runtime.latest_completed_model_run() is None
 
 
 @pytest.mark.parametrize('url',[

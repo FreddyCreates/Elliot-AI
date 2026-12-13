@@ -8,7 +8,7 @@ Elliot is an agent workspace and Python toolkit for teams that need to know what
 
 Use the same engine through a responsive Studio interface, an HTTP API, a Python client, or a first-party MCP server. Connect a tool-capable Hugging Face model or a local OpenAI-compatible model server when you want a model to select tools. Native workflows run without an inference account.
 
-**[Quick start](#run-elliot) · [API guide](docs/API.md) · [Competition entry](docs/SUBMISSION.md) · [Review PR](https://github.com/FreddyCreates/Elliot-AI/pull/2)**
+**[Watch the 3:30 demo](docs/assets/elliot-demo.mp4) · [Pitch deck](docs/elliot-pitch.pdf) · [Quick start](#run-elliot) · [API guide](docs/API.md) · [Competition entry](docs/SUBMISSION.md)**
 
 ## Useful from the first run
 
@@ -30,6 +30,12 @@ These are calculations over data you provide. The sample inputs are labeled exam
 - **Reusable tools.** Statistics, thresholds, SHA-256, scalar comparison, ordinary least squares trend and interpolated percentiles are available through both Studio workflows and MCP.
 - **Portable evidence.** Internal HMAC receipts protect stored outcomes. Ed25519 exports bind the specification and trace to a controller identity; offline verification also replays native tool calculations.
 - **Practical boundaries.** Separate operator and MCP credentials, bounded inputs, explicit tool schemas, finite execution budgets, origin/host checks and visible failure states.
+
+## Inside Studio
+
+![Elliot Studio with six practical workflows](docs/assets/studio-home.png)
+
+Actual Chromium screenshot from acceptance testing. The completed budget workflow, trace and export controls are shown in [this result screenshot](docs/assets/studio-results.png). Inputs in the recording are labeled sample data.
 
 ## Run Elliot
 
@@ -97,7 +103,9 @@ export ELLIOT_HF_MODEL='<tool-capable-model-id>'
 
 Select the model mode in Studio. The runtime requires real tool output before accepting a final answer, validates tool names and arguments, preserves tool-call IDs and model usage, and stops on malformed responses or an exhausted budget. Model configuration is pinned to each approval. Changing it requires a new mission.
 
-Local models can be served through a loopback OpenAI-compatible endpoint; see [the model guide](docs/MODELS.md). Model adapters are covered by protocol and failure-path tests. Successful live inference depends on an available compatible model server or a configured Hugging Face account; this repository does not claim universal model compatibility. Remote model requests can consume provider credits.
+Local models can be served through a loopback OpenAI-compatible endpoint; see [the model guide](docs/MODELS.md). **Actual local inference verified:** Qwen3-0.6B Q8_0, downloaded from Hugging Face and served by llama.cpp on CPU, selected an Elliot Python tool, consumed its result and returned the correct final answer. The two-turn run completed in approximately 34 seconds and exported a valid signed proof. [Exact revision, checksums, configuration and evidence](docs/LOCAL-MODEL-VALIDATION.json) include an earlier timeout as well as the successful run.
+
+Both adapters also have protocol and failure-path tests. The hosted Hugging Face endpoint still requires a compatible configured model and an owner-supplied token; no hosted inference was billed or certified in this release. Compatibility is specific to each model and server configuration. Remote requests can consume provider credits.
 
 ## Use Elliot as an MCP toolkit
 

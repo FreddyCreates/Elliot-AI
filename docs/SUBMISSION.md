@@ -14,18 +14,20 @@ Create a mission from six practical recipes: budget variance, latency SLO checks
 
 Developers can use the same capabilities through the HTTP API or connect another agent to Elliot's MCP server. The toolkit provides descriptive statistics, threshold checks, sample percentiles, trend fitting, scalar comparison and SHA-256 fingerprints. The model adapter supports configured Hugging Face inference or an operator-selected local OpenAI-compatible endpoint. Model calls stay within approved tools and bounded execution limits.
 
-Elliot targets developers and operations teams who want a small, inspectable agent runtime they can run themselves. The competition demonstration uses real local Python execution, durable workflow state and proof export. Provider integration tests validate request and tool-call handling. Live model inference needs a configured model and is not claimed as verified by those tests.
+Elliot targets developers and operations teams who want a small, inspectable agent runtime they can run themselves. The competition demonstration uses real local Python execution, durable workflow state and proof export. A real local Qwen3-0.6B run selected Elliot’s tool, used its Python result and returned the correct mean, with a verified signed export. Hosted Hugging Face inference remains contract tested.
 
 ## Suggested form choices
 
 - Primary track: **Tools & Toolkits for AI Agents**.
 - Secondary track, if the actual form permits it: **Specialized AI Agents**, using the operational data analyst workflow.
+- Optional special track, if the form permits it: **Human+Tech Week**. Elliot’s approval of the exact mission, execution trace and portable proof support meaningful human oversight and transparency. Eligibility and selection remain subject to the event form.
 - Technologies actually used: Python, FastAPI, SQLite, MCP, REST API, Hugging Face inference adapter, JavaScript.
 - Categories: developer tools, AI agents, data analysis, workflow automation.
 - GitHub source: https://github.com/FreddyCreates/Elliot-AI/tree/feat/elliot-agent-stack48
 - Review history: https://github.com/FreddyCreates/Elliot-AI/pull/2
 - Cover: `docs/assets/elliot-launch.png` (generated brand illustration).
 - Slide presentation: `docs/elliot-pitch.pdf`.
+- Recorded demo: `docs/assets/elliot-demo.mp4` (3:30, captioned, no audio; actual UI plus presentation).
 - Working application URL and uploaded video URL: use the real, verified URLs from the final release. Do not substitute a repository URL for the interactive application.
 
 ## Commercial story

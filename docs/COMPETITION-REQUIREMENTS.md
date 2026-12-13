@@ -13,9 +13,11 @@ Source: [lablab Events on Luma](https://luma.com/lablab-ckep), Event Schedule. G
 - Specialized AI agents that solve a defined workflow or industry problem.
 - Reusable tools, MCP servers, APIs, SDKs, connectors and agent infrastructure.
 - An open technology stack, with no mandatory provider or framework.
+- The special Human+Tech Week track covers human and AI collaboration, trust, transparency, accountability, consent and meaningful human oversight. Select it only if the authenticated form permits the entry.
+- The official event requires project building during its competition window. Preserve the actual development history and check any earlier scaffolding against that rule.
 - Tools-track entries must demonstrate an agent or agentic workflow using the tool. Showing an endpoint catalog alone is insufficient.
 
-Sources: [official organizer listing](https://luma.com/lablab-ckep); [lablab toolkit guidance](https://lablab.build/ai-articles/what-is-an-ai-agent-toolkit), “What to build for a tools track” and FAQ.
+Sources: [official event page](https://lablab.build/ai-hackathons/agent-stack-48-ai-agents-hackathon); [official organizer listing](https://luma.com/lablab-ckep); [lablab toolkit guidance](https://lablab.build/ai-articles/what-is-an-ai-agent-toolkit), “What to build for a tools track” and FAQ.
 
 ## Required by default
 
@@ -42,6 +44,7 @@ Source: [getting started](https://lablab.build/getting-started-guide).
 
 ## Final entry checks
 
+- [ ] Confirm the development history satisfies the event build window and disclose earlier scaffolding where required.
 - [ ] Open the exact submitted code link while signed out.
 - [ ] Open the application link using the intended judge access.
 - [ ] Demonstrate a real tool invocation and completed workflow in the video.

@@ -13,7 +13,7 @@ Show the cover, then the actual Studio.
 Choose the latency SLO recipe. Use these sample response times in milliseconds:
 
 ```json
-{"baseline":[180,200,240,220,250,230,225,210,260,300],"values":[120,135,142,150,160,170,180,195,210,420],"limit":250,"percentile":95,"goal":"Check the sample latency distribution against a 250 ms limit","evidence":"Synthetic latency sample for the Elliot competition demonstration"}
+{"baseline":[180,200,240,220],"values":[120,240,310,180],"limit":250,"percentile":95,"goal":"Check the sample latency distribution against a 250 ms limit","evidence":"Synthetic latency sample for the Elliot competition demonstration"}
 ```
 
 Review the inputs and the proposed graph. Show that the mission awaits approval. Approve the exact specification and run the workflow. Inspect the calculated mean, the p95 sample percentile and observations above the limit. Explain that these are Python calculations over the supplied observations, not an invented model response. A sample p95 is a descriptive statistic, not a service reliability guarantee.
@@ -28,9 +28,11 @@ Open the API reference. Show `GET /api/use-cases` and the recipe mission endpoin
 
 ## 2:35–3:05 — Explain model support accurately
 
-Open the model configuration/status screen. If a real model is configured and a permitted live run succeeds, show its tool call and actual returned result. Otherwise say: “The provider adapters support Hugging Face and local OpenAI-compatible model servers. The contract tests exercise tool-call handling, validation and failure paths. This recording demonstrates the native workflow; live model inference requires the operator's configured endpoint.”
+Show the model validation evidence. The recorded Studio workflow uses the native engine. Separately, a real local Qwen3-0.6B Q8_0 model running through llama.cpp on CPU selected `elliot_summarize` for `[10,20,30]`, received Python's mean `20` and count `3`, and returned the correct mean in its second turn. The signed export verified and its deterministic tool result replayed.
 
-Do not substitute an injected test response for a live model demonstration.
+Say: “This demonstrates one tested local model configuration. The Hugging Face hosted adapter has contract tests, while hosted inference remains unverified. The local validation record includes the pinned model and runtime, timings, proof and an earlier timeout.”
+
+Do not present the native browser recording as the local inference run. The separate evidence identifies exactly what ran.
 
 ## 3:05–3:30 — Business value and close
 
@@ -49,7 +51,7 @@ curl -fsS "$ELLIOT_BASE/api/use-cases" \
 curl -fsS "$ELLIOT_BASE/api/use-cases/latency-slo/missions" \
   -H "Authorization: Bearer $ELLIOT_API_KEY" \
   -H 'Content-Type: application/json' \
-  --data '{"baseline":[180,200,240,220,250,230,225,210,260,300],"values":[120,135,142,150,160,170,180,195,210,420],"limit":250,"percentile":95,"goal":"Check sample latency","evidence":"Synthetic demo sample"}'
+  --data '{"baseline":[180,200,240,220],"values":[120,240,310,180],"limit":250,"percentile":95,"goal":"Check sample latency","evidence":"Synthetic demo sample"}'
 ```
 
 The creation response is an unapproved mission. Approval and advancement remain explicit steps. Use the API reference for the returned mission ID and specification digest.
@@ -71,5 +73,5 @@ curl -fsS "$ELLIOT_BASE/mcp" \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
-  --data '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"elliot_percentile","arguments":{"values":[120,135,142,150,160,170,180,195,210,420],"percentile":95}}}'
+  --data '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"elliot_percentile","arguments":{"values":[120,240,310,180],"percentile":95}}}'
 ```

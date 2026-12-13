@@ -50,7 +50,17 @@ function render(m){current=m;show('composer',false);show('detail',true);show('us
   if(m.state==='ready'){action('Continue execution','advance',undefined,true);action('Cancel','cancel');}
   if(m.state==='running'){const b=element('button','Refresh state','secondary');b.addEventListener('click',()=>perform(async()=>render(await api('missions/'+m.id))));$('actions').append(b);if(m.lease_expired)action('Recover expired turn','recover');}
   if(m.state==='interrupted'){action('Resume within remaining budget','resume',undefined,true);action('Cancel','cancel');}
-  show('final-box',!!m.final);txt('final-text',m.final);show('receipt-box',!!m.receipt);txt('receipt-status',m.receipt_valid?'HMAC VERIFIED':'INVALID');txt('receipt',json(m.receipt));txt('event-count',m.events.length);
+  show('final-box',!!m.final);
+  let displayFinal=m.final;let workflowOutput=null;
+  if(m.spec.mode==='workflow'&&m.state==='completed'&&m.final){
+    try{workflowOutput=JSON.parse(m.final);}catch{workflowOutput=null;}
+    if(workflowOutput&&typeof workflowOutput==='object'&&!Array.isArray(workflowOutput)){
+      const completed=m.events.filter(e=>e.kind==='tool.result').length;
+      displayFinal='Completed '+completed+' Python tools using the approved inputs. The result cards show the computed findings; the execution trace records the tool calls. Export the signed proof to inspect every argument and output.';
+    }
+  }
+  txt('final-text',displayFinal);show('workflow-output-details',!!workflowOutput);txt('workflow-output',workflowOutput?json(workflowOutput):'');
+  show('receipt-box',!!m.receipt);txt('receipt-status',m.receipt_valid?'HMAC VERIFIED':'INVALID');txt('receipt',json(m.receipt));txt('event-count',m.events.length);
   $('events').replaceChildren();for(const ev of m.events){const row=element('div',undefined,'event');row.append(element('strong',eventLabels[ev.kind]||ev.kind.replaceAll('.',' / ')));const time=element('time',new Date(ev.created).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}));time.dateTime=ev.created;row.append(time);const summary=eventSummary(ev);if(summary)row.append(element('p',summary,'event-summary'));const details=element('details');details.append(element('summary','Inspect event data'),element('pre',json(ev.payload)));row.append(details);$('events').append(row);}
 }
 $('connect-form').addEventListener('submit',e=>{e.preventDefault();perform(async()=>{key=$('key').value;try{await status();await Promise.all([history(),library(),loadRecipes()]);}catch(err){key='';throw err;}$('key').value='';show('connect',false);show('workspace',true);show('disconnect',true);$('connection-dot').classList.add('online');txt('connection-label','Connected');reset();});});

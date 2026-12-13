@@ -2,7 +2,25 @@
 
 Elliot Studio supports two explicitly configured inference routes: Hugging Face's routed Chat Completions API and a local OpenAI-compatible server such as Ollama or llama.cpp. Both routes use the same approval, tool validation, persistent event log, and signed proof machinery.
 
-The six native recipes work without a model or inference credential. **The release tests exercise model protocol contracts with injected responses. They do not establish a live hosted inference run or the quality of any particular model.** A configured indicator means the operator supplied configuration; it does not mean inference was contacted successfully.
+The six native recipes work without a model or inference credential. **The release has both deterministic protocol tests and one successful real local CPU inference check using Qwen3-0.6B Q8_0 with llama.cpp. Hosted Hugging Face inference remains unverified.** A configured indicator means the operator supplied configuration; it does not mean inference was contacted successfully.
+
+## Recorded local validation
+
+[LOCAL-MODEL-VALIDATION.json](LOCAL-MODEL-VALIDATION.json) contains the model revision and weight SHA-256, llama.cpp build and release SHA-256, input, tool result, final answer, timings, and signed portable proof. The official `Qwen/Qwen3-0.6B-GGUF` Q8_0 model selected `elliot_summarize` for `[10, 20, 30]`; Elliot executed Python and returned count 3 and mean 20. The next model turn correctly reported the mean and sample limitations. The mission completed with a valid controller receipt and independently recomputed tool/proof verification.
+
+The successful run used one CPU thread, a 4,096-token context, and disabled thinking. Its two turns took about 19.50 and 14.47 seconds. An earlier four-thread attempt completed its tool call but timed out during the final generation. Both outcomes are recorded; the HTTP and runtime deadlines were unchanged. This is a narrow compatibility check on one model and one environment, not a general model benchmark or a guarantee for other models, larger tasks, or hardware.
+
+To reproduce with files you have already downloaded from the linked official sources:
+
+```bash
+python scripts/studio_live_local.py \
+  --server-executable /absolute/path/to/llama-server \
+  --model-file /absolute/path/to/Qwen3-0.6B-Q8_0.gguf \
+  --threads 1 \
+  --output evidence/local-model-validation.json
+```
+
+The script verifies the exact pinned weight SHA-256, starts the supplied server on loopback with a temporary API key, creates an isolated database and signing keys, drives an approved real model mission, verifies the exported proof, and stops the server. It downloads nothing and preserves no credentials or private signing keys. It requires a llama.cpp build supporting the recorded flags; the validated release used b13159. This optional CPU check is excluded from CI and may fail honestly if your hardware cannot complete each request within the runtime's deadline.
 
 ## Hugging Face
 
@@ -56,6 +74,8 @@ Use **Model agent** in Studio or create an API mission using `mode: "hf"`. This 
 POST this body to `/studio/api/missions`, inspect the returned `spec`, then approve its exact `spec_sha256`. The specification binds the provider kind, endpoint, and model. Changing the endpoint or model after proposal requires a new mission. A change after approval is recorded as a failed turn and no request is sent to the replacement provider.
 
 Advance the approved mission through `/studio/api/missions/{id}/advance` until it stops. The UI and `ElliotClient.run_approved()` drive this loop; there is no unattended background daemon. After a transport failure, inspect the durable mission before retrying. A timed-out or interrupted hosted request may already have consumed provider credits, so recovery is explicit.
+
+`GET /studio/api/status` includes `provider.completed_run` when a matching configured provider/model has a completed mission with an intact receipt and recorded model, tool, and final events. This is a controller record of successful execution, not independent provider or hardware attestation. The `live_verified` field remains false because configuration and controller records alone do not supply that attestation.
 
 ## Enforced limits
 
