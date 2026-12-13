@@ -9,7 +9,8 @@ from elliot import agent, integrations, proof
 
 ROOT=Path(__file__).resolve().parent
 app=FastAPI(title="Elliot Intelligence Studio",version="0.2.0")
-app.mount("/assets",StaticFiles(directory=ROOT/"public"/"assets"),name="assets")
+if (ROOT/"public"/"assets").is_dir():
+    app.mount("/assets",StaticFiles(directory=ROOT/"public"/"assets"),name="assets")
 TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph"}
 
 @app.middleware("http")
