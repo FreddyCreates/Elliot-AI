@@ -10,6 +10,13 @@ Use the same engine through a responsive Studio interface, an HTTP API, a Python
 
 **[Watch the 3:30 demo](docs/assets/elliot-demo.mp4) · [Pitch deck](docs/elliot-pitch.pdf) · [Quick start](#run-elliot) · [API guide](docs/API.md) · [Competition entry](docs/SUBMISSION.md)**
 
+
+## Try Elliot in your browser
+
+**[Launch Elliot — AI embodied](https://elliot-ai-wine.vercel.app)** · [Hosted API docs](https://elliot-ai-wine.vercel.app/docs) · [Hosted verification](https://github.com/FreddyCreates/Elliot-AI/actions/runs/49127154559)
+
+The hosted device workspace runs SmolLM2-135M-Instruct ONNX on the user's device, downloads the model on first use, and keeps chats and notes in browser-local storage. Live Chromium acceptance generated the reply “The capital of France is Paris.” Hosted Python MCP and the bounded graph returned 15 for the test mean. The hosted edition has unsigned result digests and mathematical checks; the self-hosted Studio below supplies durable SQLite, scoped credentials, model-driven tools and signed portable evidence. No remote sandbox or hosted paid inference is enabled in the browser edition.
+
 ## Useful from the first run
 
 | Workflow | Supply | Elliot produces |
