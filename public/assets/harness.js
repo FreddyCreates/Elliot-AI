@@ -20,6 +20,8 @@ function parse(text,catalog){
 }
 function explicit(text){
  const input=text.trim();
+ const matrix=input.match(/^(matrix_multiply|attention_block|vector_rank)\s+([\s\S]+)$/i);
+ if(matrix&&matrix[2].length<=4500){try{const data=JSON.parse(matrix[2]);if(data&&typeof data==='object'&&!Array.isArray(data))return [{tool:matrix[1].toLowerCase(),args:{matrix_json:JSON.stringify(data)},reason:'Explicit MatDaemon computation request'}]}catch{}}
  const math=input.match(/^(?:please\s+)?(?:calculate|compute|evaluate|what is)\s+([0-9().+*/%\s-]+)\??$/i);
  if(math&&math[1].trim().length<=180&&/[+*/%\-]/.test(math[1]))return [{tool:'calculate',args:{expression:math[1].trim()},reason:'Explicit arithmetic request'}];
  const stats=input.match(/^(?:please\s+)?(?:summarize|analyze|average|mean of|calculate the mean of)\s+(?:these numbers[: ]+)?(\[[-+0-9.,\s]+\]|[-+0-9.]+(?:\s*,\s*[-+0-9.]+)+)\s*\??$/i);
@@ -29,7 +31,7 @@ function explicit(text){
  return null;
 }
 function capabilityQuestion(text){return /^(?:hi|hello|hey)(?:\s+elliot)?[!.?\s]*$/i.test(text.trim())||/^(?:what can (?:we|you) do|who are you|what is elliot|what can you help (?:me )?with)[?.!\s]*$/i.test(text.trim())}
-function capabilityAnswer(manifest){return "I'm Elliot, your AI workspace. We can chat, write and plan, or use real Python tools for arithmetic, statistics, numeric work graphs and SHA-256. In Work, I prepare exact tool calls for your approval; results and evidence are recorded in this device workspace. Vault stores your notes, and Connections offers model and agent discovery. Choose a local model below. Try “calculate 18*7+4” or “summarize 12, 8, 24, 16”. No external account access or remote workers are enabled here. Available tools: "+manifest.tools.map(t=>t.name).join(', ')+'.'}
-function plannerPrompt(catalog){return 'You are Elliot AI Work planner. Return ONLY valid JSON {"steps":[{"tool":"calculate","args":{"expression":"18*7+4"},"reason":"Compute result"}]}. Use only the following real tools and required string arguments. Never claim execution. '+JSON.stringify(catalog.map(t=>({tool:t.name.replace(/^elliot_/,''),required:t.inputSchema.required,description:t.description})))}
+function capabilityAnswer(manifest){return "I'm Elliot, your AI workspace. We can chat, write and plan, or use real Python tools for arithmetic, statistics, numeric work graphs and SHA-256. When listed in the live catalog, MatDaemon adds matrix multiplication, attention and vector ranking. In Work, I prepare exact tool calls for your approval; results and evidence are recorded in this device workspace. Vault stores your notes, and Connections offers model and agent discovery. Choose a local model below. Try “calculate 18*7+4” or “summarize 12, 8, 24, 16”. No external account access or remote workers are enabled here. Available tools: "+manifest.tools.map(t=>t.name).join(', ')+'.'}
+function plannerPrompt(catalog){return 'You are Elliot AI Work planner. Return ONLY valid JSON {"steps":[{"tool":"calculate","args":{"expression":"18*7+4"},"reason":"Compute result"}]}. Use only the following real tools and required string arguments. Never claim execution. '+JSON.stringify(catalog.map(t=>({tool:t.name.replace(/^elliot_/,''),required:t.inputSchema.required,description:t.description,properties:t.inputSchema.properties})))}
 return {validate,parse,explicit,capabilityQuestion,capabilityAnswer,plannerPrompt};
 })();

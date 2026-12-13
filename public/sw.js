@@ -1,4 +1,4 @@
-const VERSION='elliot-shell-v8';
+const VERSION='elliot-shell-v9';
 const SHELL=['/','/manifest.webmanifest','/assets/styles.css','/assets/elliot-orb.svg','/assets/model-catalog.js','/assets/harness.js','/assets/atomic-lab.js','/assets/research-store.js','/assets/browser-store.js','/assets/app.js','/assets/experiment.js','/assets/research-ui.js','/assets/model-library.js','/assets/model-worker.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL.map(p=>new Request(p,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('elliot-shell-')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
