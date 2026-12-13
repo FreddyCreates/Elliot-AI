@@ -26,6 +26,14 @@ try:
         page.wait_for_function("Boolean(window.ElliotSDK && navigator.serviceWorker.controller)",timeout=60000)
         assert page.locator("#hub-search").count()==1
         assert page.locator("#library-model option").count()>=4
+        page.locator(".bottom-tabs [data-view=research]").click()
+        page.locator("#hub-query").fill("SmolLM2-135M-Instruct")
+        page.locator("#hub-search button").click()
+        candidate=page.locator("#hub-results button").filter(has_text="onnx-community/SmolLM2-135M-Instruct-ONNX-MHA").first
+        candidate.wait_for(timeout=45000)
+        candidate.click()
+        page.locator("#hub-results").get_by_text("Add Q8",exact=False).first.wait_for(timeout=45000)
+        print("LIVE_HUB_DISCOVERY_EVIDENCE",page.locator("#hub-results").inner_text()[:1000])
         page.evaluate("window.ElliotSDK.select('smol135')")
         online=page.evaluate("window.ElliotSDK.generate('What is the capital of France?')")
         assert isinstance(online,str) and online.strip(),online
