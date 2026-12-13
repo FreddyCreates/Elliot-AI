@@ -1,0 +1,59 @@
+name: Hosted acceptance
+on:
+  push:
+    branches: [release/vercel-submission]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install httpx playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify deployed API, mobile UI and real model
+        run: |
+          python - <<'PY'
+          import json
+          import httpx
+          from playwright.sync_api import sync_playwright
+          base="https://elliot-ai-wine.vercel.app"
+          with httpx.Client(base_url=base,timeout=30) as c:
+              assert c.get("/health").json()["edition"]=="browser-workspace"
+              rpc={"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"elliot_calculate","arguments":{"expression":"(12+8+24+16)/4"}}}
+              r=c.post("/mcp",json=rpc);r.raise_for_status()
+              result=r.json()["result"];assert not result["isError"],result
+              assert json.loads(result["content"][0]["text"])["result"]==15
+              graph={"nodes":[{"id":"sum","op":"sum","inputs":[12,8,24,16]},{"id":"mean","op":"divide","inputs":[{"ref":"sum"},4]}]}
+              p=c.post("/api/public/plan",json={"objective":"Verify hosted graph","steps":[{"tool":"compute_graph","args":{"graph_json":json.dumps(graph)}}]})
+              p.raise_for_status(); plan=p.json()
+              r=c.post("/api/public/execute",json={k:plan[k] for k in ("objective","steps","approval_digest")});r.raise_for_status()
+              result=r.json();assert result["graph_verified"] and result["results"][0]["output"]["nodes"][-1]["exact"]=="15"
+              print("LIVE MCP result 15; hosted graph exact mean 15")
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              page=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+              page.goto(base,wait_until="domcontentloaded")
+              page.locator("#conn-caption").get_by_text("Device workspace · local storage",exact=True).wait_for(timeout=30000)
+              page.screenshot(path="elliot-hosted-mobile.png")
+              page.locator("#prompt").fill("What is the capital of France? Answer in one word.")
+              page.locator("#send").click()
+              page.locator(".message.elliot").last.wait_for(timeout=260000)
+              answer=page.locator(".message.elliot").last.inner_text()
+              assert "Paris" in answer,answer
+              print("LIVE browser generated response:",answer[:200])
+              page.screenshot(path="elliot-hosted-model.png")
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hosted-evidence
+          path: elliot-hosted-*.png
