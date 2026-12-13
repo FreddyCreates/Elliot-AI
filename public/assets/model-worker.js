@@ -14,6 +14,9 @@ self.onmessage=async e=>{
   if(!generator||active!==modelId){
    if(generator)await generator.dispose();
    generator=null;active=null;
+   // Transformers.js rejects local_files_only with allowLocalModels=false.
+   env.allowLocalModels=offlineOnly;
+   env.allowRemoteModels=!offlineOnly;
    generator=await pipeline('text-generation',model.repo,{device:'wasm',dtype:model.dtype,local_files_only:offlineOnly,...(model.revision?{revision:model.revision}:{}),progress_callback:p=>self.postMessage({id,progress:p.status==='progress'?'Downloading '+model.label+' · '+Math.round(p.progress||0)+'%':model.label+' · '+p.status})});
    active=modelId;loadMs=performance.now()-start;
   }
