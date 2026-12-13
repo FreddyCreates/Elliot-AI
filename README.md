@@ -174,3 +174,7 @@ Built by Alfredo Medina Hernandez / Medina Labs.
 ### Downloadable intelligence
 
 The browser model selector includes SmolLM2 135M (~137 MB), SmolLM2 360M (~363 MB), Qwen2.5 0.5B (~512 MB), and Qwen2.5 1.5B (~1.58 GB), using public ONNX q8 weights via Transformers.js. Runtime/tokenizer assets are additional. Selection is device-local; switching releases the current worker, and browser caching may reuse weights. Larger models require more memory and may fail on mobile. The original 135M path has prior live evidence; each additional model needs its own inference acceptance. All models receive Elliot platform context; no fine-tuning or guaranteed instruction following is claimed.
+
+### Model-to-tool harness
+
+The hosted model planner consumes the same first-party tool schemas as MCP (`GET /api/public/capabilities`). Explicit arithmetic/statistics/hash requests route deterministically into a reviewed plan, labeled runtime-routed rather than model-generated. Other Work prompts use the selected model to produce bounded JSON; unsupported tools and malformed arguments are rejected. Review and execute the exact plan, then select **Explain result with selected AI** to feed actual tool results back into the model. Capability questions are answered by the platform from its manifest, labeled runtime capabilities. No remote worker or autonomous write access is enabled.

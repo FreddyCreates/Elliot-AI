@@ -44,6 +44,13 @@ def normalize(body):
         return steps
     except (TypeError,ValueError) as exc:raise HTTPException(422,str(exc)) from exc
 
+def tool_catalog():
+    return [{"name":"elliot_"+n,"description":agent.TOOLS[n]["description"],"inputSchema":agent.TOOLS[n]["schema"]} for n in sorted(TOOLS)]
+
+@app.get("/api/public/capabilities")
+def capabilities():
+    return {"name":"Elliot AI","version":"0.3.0","tools":tool_catalog(),"mcp":"/mcp","execution":"/api/public/execute","approval":"Exact plan digest; browser user review","storage":"device-local","remote_workers":False,"features":["Conversation","Reviewed Python computations","Numeric dependency graphs","Vault notes","Model discovery","Agent discovery"]}
+
 @app.post("/api/public/plan")
 def plan(body:Plan):
     steps=normalize(body)
@@ -89,7 +96,7 @@ async def mcp(request:Request):
     rid,method,params=data["id"],data["method"],data.get("params",{})
     if method=="initialize":result={"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"elliot-public-compute","version":"0.2.0"}}
     elif method=="ping":result={}
-    elif method=="tools/list":result={"tools":[{"name":"elliot_"+n,"description":agent.TOOLS[n]["description"],"inputSchema":agent.TOOLS[n]["schema"]} for n in sorted(TOOLS)]}
+    elif method=="tools/list":result={"tools":tool_catalog()}
     elif method=="tools/call":
         name=params.get("name","")
         try:
