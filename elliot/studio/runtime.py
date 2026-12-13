@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from .tools import canonical, invoke, numbers, audit_input
-from .provider import HuggingFace, ProviderError
+from .provider import configured_provider, ProviderError
 from . import workflow
 from .tools import HF_TOOL_NAMES
 
@@ -35,7 +35,7 @@ def digest(obj): return hashlib.sha256(canonical(obj).encode()).hexdigest()
 class Runtime:
     def __init__(self,path=None,provider=None):
         self.path=Path(path or os.getenv('ELLIOT_STUDIO_DB','data/elliot-studio.sqlite3'))
-        self.provider=provider or HuggingFace()
+        self.provider=provider or configured_provider()
         self.path.parent.mkdir(parents=True,exist_ok=True)
         self.receipt_key=self._load_receipt_key()
         with self.db() as db:
@@ -117,6 +117,7 @@ class Runtime:
         elif graph is not None: raise ValueError('Graph requires workflow mode')
         mid='mis_'+uuid.uuid4().hex
         spec={'goal':goal,'mode':mode,'values':values,'limit':limit,'evidence':evidence,'model':self.provider.model if mode=='hf' else 'native-python','max_turns':MAX_TURNS if mode=='hf' else 5,'input_fingerprint':audit_input(values,limit,evidence)}
+        if mode=='hf': spec['provider']=self.provider.identity
         if mode=='workflow':
             spec.update(graph=graph,max_turns=len(waves)+2,model='native-python-workflow')
         with self.txn() as c:
@@ -165,7 +166,10 @@ class Runtime:
         with self.txn() as c:
             r=self._row(c,mid); s=json.loads(r['spec'])
             if r['state']!='awaiting_approval' or not hmac.compare_digest(digest(s),spec_hash): raise Conflict('Stale or already processed approval')
-            if s['mode']=='hf' and (not self.provider.configured or self.provider.model!=s['model']): raise Conflict('Configure the approved Hugging Face model before approval')
+            if s['mode']=='hf' and (not self.provider.configured or self.provider.model!=s['model'] or
+                                  ('provider' in s and self.provider.identity!=s['provider']) or
+                                  ('provider' not in s and self.provider.kind!='huggingface')):
+                raise Conflict('Configure the approved model and provider endpoint before approval')
             self._event(c,mid,'mission.approved',{'spec_sha256':spec_hash,'model':s['model'],'max_turns':s['max_turns']})
             c.execute("UPDATE studio_missions SET state='ready',updated=? WHERE id=?",(now(),mid))
         return self.get(mid)
@@ -213,6 +217,8 @@ class Runtime:
         return [('tool.result',{'name':name,'arguments':args,'output':invoke(name,args)})],None
 
     async def _hf_turn(self,s,events):
+        if ('provider' in s and self.provider.identity!=s['provider']) or ('provider' not in s and self.provider.kind!='huggingface'):
+            raise ProviderError('Approved model provider changed; create a new mission')
         messages=[{'role':'system','content':SYSTEM},{'role':'user','content':canonical({'goal':s['goal'],'values':s['values'],'limit':s['limit'],'evidence':s['evidence']})}]
         for e in events:
             if e['kind']=='model.exchange': messages.extend(e['payload']['messages'])
@@ -273,3 +279,4 @@ class Runtime:
             elif turn>=s['max_turns']: self._finish(c,mid,'failed','Turn budget exhausted without a final answer.')
             else: c.execute("UPDATE studio_missions SET state='ready',lease=NULL,lease_until=NULL,updated=? WHERE id=?",(now(),mid))
         return self.get(mid)
+

@@ -17,7 +17,7 @@
     <div class="side-footer"><span class="person-badge">E</span><div class="side-profile"><strong>Private studio</strong><small id="conn-caption">Offline · Connect to start</small></div><button class="icon-button" id="auth-button" title="Connect or disconnect">⚙</button></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div class="top-left"><button class="icon-button menu-button" id="open-drawer" aria-label="Open menu">☰</button><div class="top-title"><span class="top-kicker">YOUR PERSONAL INTELLIGENCE</span><strong id="current-title">Elliot</strong></div></div><div class="top-actions"><span class="online-dot" id="online-dot"></span><span id="model-pill">No model</span><button class="icon-button" id="top-connect" aria-label="Connect account" title="Connect account">◎</button></div></header>
+    <header class="topbar"><div class="top-left"><button class="icon-button menu-button" id="open-drawer" aria-label="Open menu">☰</button><div class="top-title"><span class="top-kicker">YOUR PERSONAL INTELLIGENCE</span><strong id="current-title">Elliot</strong></div></div><div class="top-actions"><a href="/studio/" class="secondary" aria-label="Open Elliot Studio workflows">Studio ↗</a><span class="online-dot" id="online-dot"></span><span id="model-pill">No model</span><button class="icon-button" id="top-connect" aria-label="Connect account" title="Connect account">◎</button></div></header>
     <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
     <section class="screen chat-screen active" data-screen="chat" aria-label="Conversation">
       <div class="chat-scroll" id="chat-scroll"><div class="welcome" id="welcome"><div class="mascot"><div class="mascot-core"><i></i><i></i><b></b></div><div class="halo halo-a"></div><div class="halo halo-b"></div></div><div class="overline">ELLIOT · AN INTELLIGENCE WITH A PLACE TO WORK</div><h1>What can we <em>make possible?</em></h1><p>Ask a question, build something meaningful, or hand over a mission. You stay in control of every action.</p>
@@ -40,3 +40,4 @@
 <dialog id="auth-dialog"><form id="auth-form" method="dialog"><div class="dialog-head"><span class="signature">e<span>.</span></span><button type="button" id="close-dialog" class="icon-button">✕</button></div><h2>Connect your studio</h2><p>Enter the operator key configured on your own Elliot server. This session keeps the key only in page memory.</p><label for="secret">Operator key</label><input id="secret" type="password" autocomplete="off" required><button type="submit" class="accent-button">Connect securely</button><button type="button" id="disconnect" class="secondary">Disconnect</button></form></dialog>
 <script src="/assets/app.js" defer></script>
 </body></html>
+

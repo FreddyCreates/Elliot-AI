@@ -1,0 +1,8 @@
+{
+  "values": [120, 240, 310, 180],
+  "baseline": [180, 200, 240, 220],
+  "limit": 250,
+  "percentile": 95,
+  "goal": "Review service latency against our 250 ms target",
+  "evidence": "Example measurements in milliseconds. Replace with your own observations."
+}
