@@ -27,6 +27,14 @@ async def headers(request, call_next):
 @app.get("/")
 def home():return FileResponse(ROOT/"public"/"index.html")
 
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(ROOT/"public"/"sw.js",media_type="application/javascript",headers={"Cache-Control":"no-cache","Service-Worker-Allowed":"/"})
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse(ROOT/"public"/"manifest.webmanifest",media_type="application/manifest+json")
+
 @app.get("/health")
 def health():return {"service":"elliot","status":"ok","edition":"browser-workspace","model":"selectable local ONNX","model_catalog":["SmolLM2 135M","SmolLM2 360M","Qwen2.5 0.5B","Qwen2.5 1.5B"],"model_configured":True,"model_live_verified":False,"storage":"browser-local; no cloud database","tools":sorted(TOOLS)}
 
