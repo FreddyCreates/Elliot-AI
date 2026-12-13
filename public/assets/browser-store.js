@@ -10,15 +10,19 @@ const now=()=>new Date().toISOString();
 const roles=[['Elliot','Orchestrator','Plans bounded work and produces evidence.'],['Scout','Discovery','Finds external capabilities.'],['Architect','Engineering','Structures problems into reviewable work.'],['Auditor','Verifier','Checks outputs and limitations.']].map(([name,role,summary])=>({id:name.toLowerCase(),name,role,summary,status:'role profile'}));
 async function remote(path,method='GET',body){const r=await fetch(path,{method,headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});const v=await r.json();if(!r.ok)throw Error(typeof v.detail==='string'?v.detail:'Service rejected request: '+r.status);return v}
 let worker,sequence=0,loaded=false;
+const models=globalThis.ELLIOT_MODELS;
+let selection='smol135';try{const stored=localStorage.getItem('elliot.model.v1');if(Object.hasOwn(models,stored))selection=stored}catch{}
+function showSelection(){const m=models[selection];modelStatus(m.label+(loaded?' · on device':' · '+m.size+' download'));document.getElementById('load-model').textContent=loaded?'Reload model':'Download & load'}
+function select(id){if(!Object.hasOwn(models,id))throw Error('Unknown model');if(id!==selection){if(worker)worker.terminate();worker=null;loaded=false;selection=id;try{localStorage.setItem('elliot.model.v1',id)}catch{}}showSelection()}
 function modelStatus(value){document.getElementById('model-pill').textContent=value;document.getElementById('model-progress').textContent=value;}
 async function infer(messages,max=180,loadOnly=false){return new Promise((resolve,reject)=>{
  if(!worker)worker=new Worker('/assets/model-worker.js',{type:'module'});
- const id=++sequence;const status=document.getElementById('model-pill');
- modelStatus(loaded?'Elliot is thinking…':'Loading local model…');
- const timeout=setTimeout(()=>{worker.terminate();worker=null;loaded=false;modelStatus('Model timed out. Retry on a faster connection.');reject(Error('Local model timed out; try a desktop browser or faster connection.'))},240000);
- const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){modelStatus(e.data.progress);return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){modelStatus('Model error: '+e.data.error);reject(Error(e.data.error));return}loaded=true;modelStatus('SmolLM2 · on device');resolve(e.data.text||'')};
+ const id=++sequence;const modelId=selection;const model=models[modelId];
+ modelStatus(loaded?'Elliot is thinking…':'Loading '+model.label+'…');
+ const timeout=setTimeout(()=>{worker.terminate();worker=null;loaded=false;modelStatus('Model timed out. Retry on a faster connection.');reject(Error('Local model timed out; try a desktop browser or faster connection.'))},modelId==='qwen15'?900000:480000);
+ const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){modelStatus(e.data.progress);return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){modelStatus('Model error: '+e.data.error);reject(Error(e.data.error));return}loaded=true;showSelection();resolve(e.data.text||'')};
  const onError=()=>{clearTimeout(timeout);worker.terminate();worker=null;loaded=false;modelStatus('Model runtime unavailable. Retry.');reject(Error('Model runtime could not load. Check connection and browser support.'))};
- worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});worker.postMessage({id,messages,max,loadOnly});
+ worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});worker.postMessage({id,messages,max,loadOnly,modelId});
 })}
 const task=id=>{const t=db.tasks.find(x=>x.id===id);if(!t)throw Error('Mission missing');return t};
 async function create(objective,steps){const p=await remote('/api/public/plan','POST',{objective,steps});const t={...p,id:uid('task'),created:now(),results:[],events:[{kind:'plan.proposed'}],verified:false};db.tasks.unshift(t);save();return t}
@@ -29,13 +33,13 @@ async function request(path,method,body){
  if(path==='/api/chat'){
    let t=db.threads.find(x=>x.id===body.thread_id);if(!t){t={id:uid('thr'),title:body.content.slice(0,75),created:now(),updated:now(),messages:[]};db.threads.unshift(t)}
    t.messages.push({role:'user',content:body.content});t.updated=now();save();
-   const text=await infer([{role:'system',content:'You are Elliot, a helpful assistant. Do not claim external actions. Answer concisely.'},...t.messages.slice(-6).map(x=>({role:x.role,content:x.content.slice(0,2000)}))]);
-   t.messages.push({role:'assistant',content:text});save();return {thread_id:t.id,content:text,model:'SmolLM2-135M-Instruct',execution:'browser-local'};
+   const text=await infer([{role:'system',content:'You are Elliot, the AI assistant inside Elliot AI (AI embodied), built by ITSNotAI Labs. Greet users warmly and give useful direct answers. Elliot can converse, help write and plan, propose reviewed Python calculations, statistics, numeric work graphs and hashes in Work, save notes in Vault, and discover models and agents in Connections. The user must approve work before tools execute. You are running locally with '+models[selection].label+'. You have no direct web browsing, shell, or external account access in this chat. Never claim actions you did not execute. If asked what we can do, explain concrete available features and suggest a next task.'},...t.messages.slice(-6).map(x=>({role:x.role,content:x.content.slice(0,2000)}))]);
+   const model=models[selection].label;t.messages.push({role:'assistant',content:text,model});save();return {thread_id:t.id,content:text,model,execution:'browser-local'};
  }
  if(path==='/api/tasks')return db.tasks;
  if(path==='/api/tasks/compose')return create(body.objective,body.steps);
  if(path==='/api/tasks/plan'){
-   const text=await infer([{role:'system',content:'Return only JSON {"steps":[{"tool":"calculate","args":{"expression":"2+2"},"reason":"why"}]}. Allowed tools calculate(expression), summarize_numbers(values_json), sha256_text(text), compute_graph(graph_json). No external effects. Use exact JSON, 1 to 3 steps.'},{role:'user',content:body.objective}],250);
+   const text=await infer([{role:'system',content:'You are Elliot AI Work planner. Return only JSON {"steps":[{"tool":"calculate","args":{"expression":"2+2"},"reason":"why"}]}. Allowed tools calculate(expression), summarize_numbers(values_json), sha256_text(text), compute_graph(graph_json). No external effects. Use exact JSON, 1 to 3 steps.'},{role:'user',content:body.objective}],250);
    let parsed;try{parsed=JSON.parse(text.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\x60\x60\x60$/,''))}catch{throw Error('The small local model did not produce valid tool JSON. Use Work to author a computation directly.')}
    return create(body.objective,parsed.steps);
  }
@@ -51,5 +55,5 @@ async function request(path,method,body){
  if(path.startsWith('/api/wellknown/search?'))return remote(path.replace('/api/wellknown/search','/api/public/discover'));
  throw Error('Unavailable in device workspace');
 }
-window.elliotBrowser={request,warmup:()=>infer([],1,true)};
+window.elliotBrowser={request,warmup:()=>infer([],1,true),select,selected:()=>selection,showSelection};
 })();

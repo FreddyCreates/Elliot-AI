@@ -170,3 +170,7 @@ Provider keys, database files and signing keys stay out of source control. A pub
 Elliot connects the two tracks: a measurable numeric-review workflow for **Specialized AI Agents**, and a reusable API, SDK and MCP toolkit for **Tools & Toolkits for AI Agents**. The demo focuses on actual tool execution, persistent state and independently checkable calculations. [Submission materials and official requirements](docs/SUBMISSION.md) describe the scope and evidence.
 
 Built by Alfredo Medina Hernandez / Medina Labs.
+
+### Downloadable intelligence
+
+The browser model selector includes SmolLM2 135M (~137 MB), SmolLM2 360M (~363 MB), Qwen2.5 0.5B (~512 MB), and Qwen2.5 1.5B (~1.58 GB), using public ONNX q8 weights via Transformers.js. Runtime/tokenizer assets are additional. Selection is device-local; switching releases the current worker, and browser caching may reuse weights. Larger models require more memory and may fail on mobile. The original 135M path has prior live evidence; each additional model needs its own inference acceptance. All models receive Elliot platform context; no fine-tuning or guaranteed instruction following is claimed.

@@ -28,7 +28,7 @@ async def headers(request, call_next):
 def home():return FileResponse(ROOT/"public"/"index.html")
 
 @app.get("/health")
-def health():return {"service":"elliot","status":"ok","edition":"browser-workspace","model":"SmolLM2-135M-Instruct","model_configured":True,"model_live_verified":False,"storage":"browser-local; no cloud database","tools":sorted(TOOLS)}
+def health():return {"service":"elliot","status":"ok","edition":"browser-workspace","model":"selectable local ONNX","model_catalog":["SmolLM2 135M","SmolLM2 360M","Qwen2.5 0.5B","Qwen2.5 1.5B"],"model_configured":True,"model_live_verified":False,"storage":"browser-local; no cloud database","tools":sorted(TOOLS)}
 
 class Plan(BaseModel):
     objective:str=Field(min_length=3,max_length=2500)
