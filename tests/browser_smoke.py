@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 page.locator("#top-connect").click()
                 page.locator("#secret").fill(key)
                 page.locator("#auth-form button[type=submit]").click()
-                page.wait_for_function("document.getElementById('conn-caption').textContent.startsWith('Connected')")
+                page.get_by_text("Connected · single operator",exact=True).wait_for()
                 page.locator((".bottom-tabs" if name=="mobile" else ".sidebar")+" [data-view=work]").click()
                 page.locator("#graph-values").fill("12,8,24,16")
                 page.locator("#graph-form button").click()
