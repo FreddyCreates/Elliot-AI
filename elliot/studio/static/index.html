@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c151b"><meta name="description" content="Elliot Studio — run useful agent workflows with Python tools, durable state and verifiable execution evidence.">
+  <title>Elliot Studio — Work, with evidence.</title>
+  <link rel="stylesheet" href="assets/studio.css"><script src="assets/studio.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to workspace</a>
+<div class="shell">
+  <aside class="sidebar" aria-label="Workspace navigation">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true">e</span><span>elliot<span class="period">.</span><small>AGENT STUDIO</small></span></a>
+    <div class="navlabel">WORKSPACE</div>
+    <button id="new" class="nav active"><span aria-hidden="true">＋</span> <span>New mission</span><span class="nav-arrow" aria-hidden="true">↗</span></button>
+    <a class="nav nav-docs" href="docs" target="_blank" rel="noopener"><span aria-hidden="true">⌘</span><span>API reference</span><span class="nav-arrow" aria-hidden="true">↗</span></a>
+    <div class="navlabel history-label">MISSION HISTORY <span id="history-count">0</span></div>
+    <div id="history" class="history"><p class="muted">Your saved work will appear here.</p></div>
+    <div class="sidebar-note"><span class="note-icon" aria-hidden="true">◇</span><strong>Every run leaves evidence.</strong><p>Review the scope. Run the tools. Export the proof.</p></div>
+    <div class="sidebar-footer"><span class="dot" id="connection-dot"></span><span id="connection-label">Disconnected</span><button id="disconnect" class="link" hidden>Disconnect</button></div>
+  </aside>
+  <main id="main">
+    <header class="top" aria-label="Mission control"><div><span class="eyebrow">ELLIOT AI <span class="eyebrow-divider">/</span> MISSION CONTROL</span><h1>Work, with evidence<span class="period">.</span></h1><p>Useful agents. Real Python tools. A record you can verify.</p></div><span class="tag workspace-tag"><span class="mini-dot"></span> SINGLE OPERATOR</span></header>
+    <section id="connect" class="connect panel" aria-labelledby="connect-title">
+      <div class="connect-copy"><span class="eyebrow">YOUR WORKSPACE, YOUR AUTHORITY</span><h2 id="connect-title">Unlock workspace</h2><p>Connect with the operator key configured on your Elliot server. The key stays in this tab's memory.</p><div class="connect-steps"><span><b>01</b> Choose a mission</span><span><b>02</b> Review &amp; run</span><span><b>03</b> Keep the proof</span></div></div>
+      <form id="connect-form"><label for="key">Operator key</label><input id="key" type="password" placeholder="Enter your API key" autocomplete="off" required minlength="24"><button class="primary wide" type="submit">Connect <span aria-hidden="true">→</span></button><p class="hint">Use your server's <code>ELLIOT_API_KEY</code>. No account or model subscription is needed for native workflows.</p></form>
+    </section>
+    <div id="workspace" hidden>
+      <div class="metrics" aria-label="Runtime capabilities">
+        <div class="metric"><span><i class="mini-dot"></i> PYTHON TOOLS</span><strong>Ready to run</strong><small>Six deterministic tools</small></div>
+        <div class="metric"><span>MODEL CONNECTION</span><strong id="hf-state">—</strong><small id="hf-model">Hugging Face / local models</small></div>
+        <div class="metric"><span>MCP TOOLKIT</span><strong id="mcp-state">—</strong><small>Share tools with other agents</small></div>
+        <div class="metric"><span>PERSISTENT STATE</span><strong>On disk</strong><small>SQLite checkpoints &amp; receipts</small></div>
+      </div>
+      <section id="usecase-section" class="recipes" aria-labelledby="recipes-title">
+        <div class="section-heading"><div><span class="eyebrow">START WITH SOMETHING USEFUL</span><h2 id="recipes-title">What will you run today?</h2></div><span class="subtle-pill">Native workflows · no inference cost</span></div>
+        <div id="usecase-list" class="recipe-grid"><p class="muted">Loading workflows…</p></div>
+      </section>
+      <div class="layout">
+        <section class="panel mission">
+          <div id="composer">
+            <div class="section-title"><span class="step">01</span><div><h2>Define a mission</h2><p id="composer-caption">Start from a recipe above, or create your own workflow.</p></div></div>
+            <form id="mission-form">
+              <div id="selected-recipe" class="selected-recipe" hidden><div><span class="eyebrow">SELECTED WORKFLOW</span><h3 id="recipe-title"></h3><p id="recipe-description"></p></div><button id="clear-recipe" class="link" type="button">Custom mission</button></div>
+              <label for="goal">Objective</label><textarea id="goal" required minlength="3" maxlength="2000" rows="2" placeholder="What would you like to understand?"></textarea>
+              <div id="engine-input"><label for="mode">Execution engine</label><select id="mode"><option value="audit">Native data audit · no model cost</option><option value="hf">Model agent · iterative tool calls</option><option value="workflow">Native workflow · parallel tool graph</option></select></div>
+              <div id="recipe-inputs" hidden><div class="pair"><div><label for="recipe-values">Current observations (JSON array)</label><textarea id="recipe-values" rows="3" spellcheck="false"></textarea></div><div id="recipe-baseline-field"><label for="recipe-baseline">Baseline observations</label><textarea id="recipe-baseline" rows="3" spellcheck="false"></textarea></div></div><div class="pair"><div id="recipe-limit-field"><label for="recipe-limit">Threshold / upper limit</label><input id="recipe-limit" type="number" step="any"></div><div id="recipe-percentile-field"><label for="recipe-percentile">Percentile (0–100)</label><input id="recipe-percentile" type="number" min="0" max="100" step="any" value="95"></div></div><p class="hint">Sample inputs are editable. Replace them with your data before running.</p><button id="preview-recipe" type="button" class="secondary compact">Preview computation</button><div id="recipe-preview" class="graph-grid" aria-live="polite"></div></div>
+              <div id="audit-inputs" class="pair"><div><label for="values">Observations (JSON array)</label><textarea id="values" rows="3" placeholder="[120, 240, 310, 180]" spellcheck="false"></textarea></div><div><label for="limit">Threshold</label><input id="limit" type="number" step="any" placeholder="250"><p class="hint">Find values strictly above this limit.</p></div></div>
+              <div id="workflow-inputs" hidden>
+                <div class="workflow-block"><h3>Workflow library</h3><label for="saved-workflows">Saved definitions</label><select id="saved-workflows"><option value="">Choose a saved workflow</option></select><div class="actions"><button type="button" id="load-workflow" class="secondary">Load definition</button><button type="button" id="save-workflow" class="secondary">Save definition</button></div><p class="hint">Saved definitions include the supplied values. Each new run requires its own approval.</p></div>
+                <div class="workflow-block"><h3>Build a comparison graph</h3><div class="pair"><div><label for="baseline-values">Baseline observations</label><textarea id="baseline-values" rows="2" placeholder="[180, 200, 240, 220]"></textarea></div><div><label for="current-values">Current observations</label><textarea id="current-values" rows="2" placeholder="[120, 240, 310, 180]"></textarea></div></div><label for="workflow-limit">Threshold</label><input id="workflow-limit" type="number" step="any" placeholder="250"><button type="button" id="compose-workflow" class="secondary wide">Compose graph <span aria-hidden="true">→</span></button></div>
+                <label for="graph">Versioned workflow JSON</label><textarea id="graph" rows="8" spellcheck="false" placeholder="Compose above or paste an elliot.workflow.v1 definition."></textarea><div id="graph-preview" class="graph-grid" aria-live="polite"></div>
+              </div>
+              <label for="evidence">Context &amp; units <span class="optional">optional</span></label><textarea id="evidence" rows="2" maxlength="6000" placeholder="Where did this data come from? Add units, dates or limitations."></textarea>
+              <p class="hint" id="mode-hint">Native mode computes statistics, exceedances and a reproducible digest.</p>
+              <button type="submit" class="primary wide">Create reviewable mission <span aria-hidden="true">→</span></button><p class="submission-hint">You'll review the exact scope before anything executes.</p>
+            </form>
+          </div>
+          <div id="detail" hidden>
+            <div class="section-title"><span class="step">02</span><div><h2 id="mission-title">Mission</h2><p id="mission-id" class="mono"></p></div></div>
+            <div class="state-row"><span id="mission-state" class="tag" role="status"></span><span id="turns" class="muted"></span></div>
+            <ol id="mission-progress" class="progress"><li data-stage="propose">Proposed</li><li data-stage="approve">Approved</li><li data-stage="run">Executed</li><li data-stage="proof">Recorded</li></ol>
+            <div id="mission-graph" class="graph-grid" hidden></div>
+            <div id="result-cards" class="result-grid" hidden></div>
+            <details id="scope-details" class="disclosure"><summary>Review exact mission scope <span id="scope-short" class="mono"></span></summary><pre id="scope"></pre><p id="scope-hash" class="mono muted"></p></details>
+            <div id="actions" class="actions"></div>
+            <div id="final-box" hidden><h3>Mission output</h3><p id="final-text" class="output"></p><details id="workflow-output-details" class="disclosure" hidden><summary>Inspect exact workflow result JSON</summary><pre id="workflow-output"></pre></details></div>
+            <div id="receipt-box" class="receipt-box" hidden><div class="section-heading"><h3>Execution receipt</h3><span id="receipt-status" class="tag"></span></div><p class="hint">The inputs, tool results and completion state are bound to this run.</p><div class="actions"><button id="download-proof" class="primary">Export signed proof <span aria-hidden="true">↓</span></button><button id="download" class="secondary">Export evidence JSON</button><button id="download-key" class="secondary">Export public key</button></div><details class="disclosure"><summary>Receipt details</summary><pre id="receipt"></pre></details><p class="hint">Pin the controller public key separately before verifying. A signature proves origin and integrity, not independent truth.</p></div>
+          </div>
+        </section>
+        <section class="panel timeline">
+          <div class="section-title"><span class="step">03</span><div><h2>Execution trace</h2><p>Persisted events from the actual runtime.</p></div><span id="event-count" class="count-badge">0</span></div>
+          <div id="events" class="events"><div class="empty"><span class="orb" aria-hidden="true">◎</span><h3>Ready when you are.</h3><p>Choose a workflow, review the inputs and run your first mission.</p><small>Tool results and evidence will appear here.</small></div></div>
+          <details class="tool-disclosure"><summary>Explore the native toolkit <span>6 tools</span></summary><div id="tool-list"></div><p class="hint">MCP clients receive only pure tools operating on supplied input. Workspace state and credentials remain private.</p></details>
+        </section>
+      </div>
+    </div>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <footer><span>ELLIOT STUDIO <span class="footer-separator">/</span> AGENT STACK 48</span><span>LOCAL-FIRST <span class="footer-separator">·</span> OWNER-GOVERNED</span></footer>
+  </main>
+</div>
+</body></html>

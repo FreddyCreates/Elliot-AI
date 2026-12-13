@@ -1,27 +1,165 @@
-# Elliot — AI embodied
+<p align="center"><img src="docs/assets/elliot-launch.png" alt="Elliot AI — Build agents. Run tools. Keep the proof." width="100%"></p>
 
-A private, single-operator AI workspace with persistent conversations, owner-reviewed tool plans and a first-party MCP server. Not a multi-tenant service.
+# Elliot AI · Studio, API & MCP
 
-## Run locally
+**Turn measurements into reviewable decisions. Keep the evidence behind every run.**
 
-Python 3.11+; install `pip install -r requirements-dev.txt`. Set a strong `ELLIOT_API_KEY` (24+ characters), optional `ELLIOT_DB` path, and model/provider credentials per `elliot/integrations.py`. Run `uvicorn elliot.main:app --host 127.0.0.1 --port 8000`, open http://127.0.0.1:8000, and connect with the operator key. API docs: `/docs`; MCP: `/mcp` (Bearer operator key). Run `python -m pytest -q`.
+Elliot is an agent workspace and Python toolkit for teams that need to know what an agent actually did. Bring your measurements, choose a workflow, review the exact plan, and execute real Python tools. Elliot stores the inputs, approvals, tool results and outcome, then exports a signed evidence package you can check offline.
 
-This is a recovered development baseline; further security, provider and browser acceptance is required. No live provider or public deployment claim. Do not expose the operator API key to third-party agents.
+Use the same engine through a responsive Studio interface, an HTTP API, a Python client, or a first-party MCP server. Connect a tool-capable Hugging Face model or a local OpenAI-compatible model server when you want a model to select tools. Native workflows run without an inference account.
 
-## External agent access
+**[Watch the 3:30 demo](docs/assets/elliot-demo.mp4) · [Pitch deck](docs/elliot-pitch.pdf) · [Quick start](#run-elliot) · [API guide](docs/API.md) · [Competition entry](docs/SUBMISSION.md)**
 
-Set a distinct `ELLIOT_MCP_KEY` (24+ characters). External MCP tools are restricted to deterministic arithmetic, numeric statistics and SHA-256. Memory writes and sandbox execution remain owner-only. Never share the operator credential. MCP supports a JSON-only 2025-03-26 handshake subset; independent client certification remains open.
+## Useful from the first run
 
-## Evidence and recovery
+| Workflow | Supply | Elliot produces |
+| --- | --- | --- |
+| Budget variance | Baseline costs and current costs | Totals, absolute and percentage variance |
+| Latency SLO | Baseline/current response times and target latency | Mean change, sample percentile, threshold breaches |
+| Model benchmark | Baseline and candidate measurements | Comparable statistics and measured change |
+| Sales trend | Ordered revenue observations | Summary, fitted trend and sample percentile |
+| Quality control | Measurements and an upper limit | Variation, percentile and out-of-limit observations |
+| Campaign lift | Baseline and current campaign measurements | Summaries and descriptive change |
 
-The Work page supports owner-authored computation without an inference credential. Approvals bind the exact displayed plan digest. Receipts use a separate 0600 controller key, not the operator credential; back up the database and sibling .receipt-key together. On single-controller restart, running missions become interrupted; external effects may need manual reconciliation and are never automatically replayed. Controller HMAC is not independent verification or hardware attestation.
+These are calculations over data you provide. The sample inputs are labeled examples; connect your own telemetry, exports or application through the API. Trend fitting and descriptive change do not establish causation or statistical significance.
 
-Run only one worker process. Use private persistent storage, TLS and request/rate limiting at the edge. This is a single-operator release candidate, not a certified public multi-tenant service.
+## What makes it useful
 
-## Native bounded work graph
+- **A real execution loop.** Plan → review → exact-digest approval → bounded execution → evidence. Native graphs run dependent waves of Python tools; model missions iterate between model responses and validated tool calls.
+- **Persistent work.** SQLite WAL stores missions, events, workflow definitions and model exchanges. Reopen Studio or restart the process and inspect the same run. Expired executions require explicit recovery.
+- **Reusable tools.** Statistics, thresholds, SHA-256, scalar comparison, ordinary least squares trend and interpolated percentiles are available through both Studio workflows and MCP.
+- **Portable evidence.** Internal HMAC receipts protect stored outcomes. Ed25519 exports bind the specification and trace to a controller identity; offline verification also replays native tool calculations.
+- **Practical boundaries.** Separate operator and MCP credentials, bounded inputs, explicit tool schemas, finite execution budgets, origin/host checks and visible failure states.
 
-The Work page's Parallel analysis action produces a reviewable numeric graph: sum, count, min and max branches, then a dependent mean. The original graph engine supports up to 12 typed nodes, width 4, depth 6, exact rational arithmetic, explicit references and algebraic checks before reporting a node. It runs in local threads, not separate VMs; it does not claim model reasoning or autonomous recursion. External MCP clients may call the same bounded read-only graph tool.
+## Inside Studio
 
-## Portable proof
+![Elliot Studio with six practical workflows](docs/assets/studio-home.png)
 
-Completed/failed/interrupted missions with valid internal receipts can export a signed evidence package from Work or `GET /api/tasks/{id}/export`. Pin the controller Ed25519 public key independently (`GET /api/proof/key`, owner access). Verify offline with `python -m elliot.proof task-proof.json --public-key <trusted-64-hex-key>`. The verifier checks the signed envelope, receipt digests, and graph algebraic postconditions without invoking graph execution. Other outcomes are signed controller records only. Protect and back up the separate `.proof-key` with the database and HMAC key. Do not share proof bundles containing private objectives or outputs unless intended.
+Actual Chromium screenshot from acceptance testing. The completed budget workflow, trace and export controls are shown in [this result screenshot](docs/assets/studio-results.png). Inputs in the recording are labeled sample data.
+
+## Run Elliot
+
+Python 3.11+ and a local shell:
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements-dev.txt
+
+export ELLIOT_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export ELLIOT_MCP_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export ELLIOT_DB=data/elliot.sqlite3
+export ELLIOT_STUDIO_DB=data/studio.sqlite3
+
+python -m uvicorn elliot.studio.mount:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Open **http://127.0.0.1:8000/studio/**. Connect with your operator key, choose a use case, replace the example inputs, review the mission and select **Approve & run**. The original conversation workspace remains available at `/`.
+
+Your operator key is the value of `ELLIOT_API_KEY` in the shell that started Elliot. Keep it private. Studio holds it only in tab memory; reconnect after a reload. `.env.example` documents the available configuration but is never loaded implicitly.
+
+### Start with the API
+
+The Studio base URL is `http://127.0.0.1:8000/studio/` when using the combined app. API documentation is at `/studio/docs`; the OpenAPI schema is at `/studio/openapi.json`.
+
+```python
+import os
+from elliot.studio.client import ElliotClient
+
+with ElliotClient("http://127.0.0.1:8000/studio/", os.environ["ELLIOT_API_KEY"]) as elliot:
+    mission = elliot.create_use_case(
+        "latency-slo",
+        values=[120, 240, 310, 180],
+        baseline=[180, 200, 240, 220],
+        limit=250,
+        percentile=95,
+        goal="Review service latency against our 250 ms target",
+    )
+    print(mission["spec"])  # Review this exact plan before approval.
+    elliot.approve(mission["id"], mission["spec_sha256"])
+    completed = elliot.run_approved(mission["id"])
+    print(completed["state"], completed["final"])
+    signed_proof = elliot.proof(mission["id"])
+```
+
+Try the complete command-line example with your data:
+
+```bash
+python examples/run_use_case.py latency-slo examples/latency.json
+# After reviewing the inputs, explicitly authorize a new run:
+python examples/run_use_case.py latency-slo examples/latency.json --approve
+```
+
+The client does not silently approve a mission, retry failed network requests, or recover interrupted work. See [API.md](docs/API.md) for the complete lifecycle and MCP examples.
+
+## Connect models
+
+Hugging Face uses its OpenAI-compatible chat completion router. Configure a model that supports function/tool calling and your own token:
+
+```bash
+export HF_TOKEN='<your-token>'
+export ELLIOT_HF_MODEL='<tool-capable-model-id>'
+```
+
+Select the model mode in Studio. The runtime requires real tool output before accepting a final answer, validates tool names and arguments, preserves tool-call IDs and model usage, and stops on malformed responses or an exhausted budget. Model configuration is pinned to each approval. Changing it requires a new mission.
+
+Local models can be served through a loopback OpenAI-compatible endpoint; see [the model guide](docs/MODELS.md). **Actual local inference verified:** Qwen3-0.6B Q8_0, downloaded from Hugging Face and served by llama.cpp on CPU, selected an Elliot Python tool, consumed its result and returned the correct final answer. The two-turn run completed in approximately 34 seconds and exported a valid signed proof. [Exact revision, checksums, configuration and evidence](docs/LOCAL-MODEL-VALIDATION.json) include an earlier timeout as well as the successful run.
+
+Both adapters also have protocol and failure-path tests. The hosted Hugging Face endpoint still requires a compatible configured model and an owner-supplied token; no hosted inference was billed or certified in this release. Compatibility is specific to each model and server configuration. Remote requests can consume provider credits.
+
+## Use Elliot as an MCP toolkit
+
+Local stdio configuration, with the repository installed and the working directory set to its root:
+
+```json
+{
+  "mcpServers": {
+    "elliot": {
+      "command": "python",
+      "args": ["-m", "elliot.studio.mcp_server"]
+    }
+  }
+}
+```
+
+For HTTP clients, connect to `/studio/mcp` with the separate `ELLIOT_MCP_KEY`. Send `Accept: application/json, text/event-stream`; negotiate version `2025-06-18` or `2025-03-26`. This is a stateless Streamable HTTP implementation with JSON responses and a stdio transport. HTTP GET/DELETE return 405; server push and OAuth are outside this release.
+
+External MCP clients receive only pure tools operating on supplied inputs. They do not inherit operator mission management or memory access.
+
+## Evidence and verification
+
+```bash
+python -m pytest -q
+node --check static/app.js
+node --check elliot/studio/static/studio.js
+python scripts/studio_http_smoke.py
+python scripts/studio_workflow_http.py
+
+# Chromium acceptance, including desktop/mobile Studio and proof export:
+pip install playwright
+python -m playwright install chromium
+python scripts/browser_smoke.py
+```
+
+The HTTP acceptance tests start a real Uvicorn process, execute Python tools through TCP, restart the process between turns, check persisted results, and exercise MCP initialization/list/call with credential separation. Browser acceptance exercises both the original workspace and Studio in CI. No paid model calls run in CI.
+
+Pin the controller public key independently before verifying an exported bundle. A signature proves the trusted controller signed the record; it does not prove model output is correct or provide hardware attestation. Back up the database together with its `.receipt-key` and `.proof-key` files.
+
+## Hosting
+
+The included Dockerfile serves both interfaces. Mount durable private storage at `/data`, pass distinct credentials, and explicitly allow your hostname in `ELLIOT_STUDIO_HOSTS`. Use TLS and request limiting at your hosting edge. Keep one Uvicorn worker and one controller per database. This release is a single-operator workspace; separate instances isolate separate operators.
+
+```bash
+docker build -t elliot-ai .
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -e ELLIOT_API_KEY -e ELLIOT_MCP_KEY \
+  -v elliot-data:/data elliot-ai
+```
+
+Provider keys, database files and signing keys stay out of source control. A public competition demo should use a separate instance and non-sensitive sample data. Deployment and repository visibility are controlled by the owner.
+
+## Agent Stack 48
+
+Elliot connects the two tracks: a measurable numeric-review workflow for **Specialized AI Agents**, and a reusable API, SDK and MCP toolkit for **Tools & Toolkits for AI Agents**. The demo focuses on actual tool execution, persistent state and independently checkable calculations. [Submission materials and official requirements](docs/SUBMISSION.md) describe the scope and evidence.
+
+Built by Alfredo Medina Hernandez / Medina Labs.
