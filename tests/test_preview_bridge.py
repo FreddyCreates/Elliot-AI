@@ -68,7 +68,7 @@ def test_preview_payload_never_production(monkeypatch):
             return FakeResponse()
         async def post(self,url,**kwargs):
             assert url=="https://api.vercel.com/v13/deployments"
-            assert kwargs["json"]["target"]=="preview"
+            assert "target" not in kwargs["json"]
             assert kwargs["json"]["name"]=="elliot-preview-test"
             assert {x["file"] for x in kwargs["json"]["files"]}==set(FILES)
             assert "Authorization" in kwargs["headers"]
