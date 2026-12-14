@@ -1,14 +1,17 @@
 """Hosted device workspace. Private persistent controller: elliot.main."""
 from pathlib import Path
 import json
+import os
 from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from elliot import agent, integrations, proof
+from elliot import preview_service
 
 ROOT=Path(__file__).resolve().parent
 app=FastAPI(title="Elliot Intelligence Studio",version="0.2.0")
+app.include_router(preview_service.router)
 if (ROOT/"public"/"assets").is_dir():
     app.mount("/assets",StaticFiles(directory=ROOT/"public"/"assets"),name="assets")
 TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph","matrix_multiply","attention_block","vector_rank"}
@@ -16,7 +19,8 @@ TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph","matrix_mul
 @app.middleware("http")
 async def headers(request, call_next):
     size=request.headers.get("content-length")
-    if size and (not size.isdigit() or int(size)>32768):return JSONResponse({"detail":"Request too large"},status_code=413)
+    limit=300000 if request.url.path=="/api/public/forge/preview" else 32768
+    if size and (not size.isdigit() or int(size)>limit):return JSONResponse({"detail":"Request too large"},status_code=413)
     response=await call_next(request)
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["Referrer-Policy"]="no-referrer"
@@ -34,6 +38,13 @@ def service_worker():
 @app.get("/manifest.webmanifest")
 def manifest():
     return FileResponse(ROOT/"public"/"manifest.webmanifest",media_type="application/manifest+json")
+
+@app.get("/api/public/storage-config")
+def storage_config():
+    # Google OAuth web client ID is public configuration; never expose a client secret.
+    client_id=os.getenv("ELLIOT_GOOGLE_DRIVE_CLIENT_ID","")
+    return {"google_drive_client_id":client_id if client_id.endswith(".apps.googleusercontent.com") else "",
+            "drive_scope":"https://www.googleapis.com/auth/drive.file","storage":"device/browser with opt-in user Drive"}
 
 @app.get("/health")
 def health():return {"service":"elliot","status":"ok","edition":"browser-workspace","model":"selectable local ONNX","model_catalog":["SmolLM2 135M","SmolLM2 360M","Qwen2.5 0.5B","Qwen2.5 1.5B"],"model_configured":True,"model_live_verified":False,"storage":"browser-local; no cloud database","tools":sorted(TOOLS)}
