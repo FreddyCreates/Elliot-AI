@@ -4,6 +4,9 @@ services:
     environment:
       ELLIOT_API_KEY: ${ELLIOT_API_KEY:?set owner key}
       ELLIOT_DAEMON_KEY: ${ELLIOT_DAEMON_KEY:?set scoped daemon key}
+      ELLIOT_SENDA_ENABLED: ${ELLIOT_SENDA_ENABLED:-false}
+      SENDA_SERVICE_ORIGIN: ${SENDA_SERVICE_ORIGIN:-}
+      SENDA_SERVICE_TOKEN: ${SENDA_SERVICE_TOKEN:-}
       ELLIOT_DAEMON_ORIGINS: ${ELLIOT_DAEMON_ORIGINS:-http://localhost:8000}
     volumes:
       - elliot-data:/data
@@ -13,6 +16,10 @@ services:
   worker:
     build: .
     command: ["python","-m","elliot.daemon_worker"]
+    environment:
+      ELLIOT_SENDA_ENABLED: ${ELLIOT_SENDA_ENABLED:-false}
+      SENDA_SERVICE_ORIGIN: ${SENDA_SERVICE_ORIGIN:-}
+      SENDA_SERVICE_TOKEN: ${SENDA_SERVICE_TOKEN:-}
     healthcheck:
       disable: true
     volumes:

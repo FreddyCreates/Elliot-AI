@@ -269,11 +269,14 @@ class DaemonSubmit(DaemonPlan):
 
 @app.get("/api/daemon/capabilities",dependencies=[Depends(daemon_auth)])
 def daemon_capabilities():
-    return {"mode":"separate persistent Python process","tools":[{"name":n,"inputSchema":agent.TOOLS[n]["schema"],"description":agent.TOOLS[n]["description"]} for n in sorted(daemon_queue.TOOLS)],**daemon_queue.status(),"agents":["elliot","architect","auditor","scout","matdaemon"]}
+    return {"mode":"separate persistent Python process","tools":[{"name":n,"inputSchema":daemon_queue.catalog()[n]["schema"],"description":daemon_queue.catalog()[n]["description"]} for n in sorted(daemon_queue.catalog())],**daemon_queue.status(),"senda_configured":daemon_queue.money_enabled(),"financial_execution":False,"agents":["elliot","architect","auditor","scout","matdaemon","money","trader","chain"]}
 
 @app.post("/api/daemon/preview",dependencies=[Depends(daemon_auth)])
 def daemon_preview(body:DaemonPlan):
-    try:return daemon_queue.preview(**body.model_dump())
+    try:
+        value=daemon_queue.preview(**body.model_dump())
+        if any(s["tool"] not in daemon_queue.catalog() for s in value["steps"]):raise ValueError("Tool not currently enabled")
+        return value
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
 @app.post("/api/daemon/jobs",status_code=202,dependencies=[Depends(daemon_auth)])

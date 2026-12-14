@@ -5,9 +5,27 @@ import hmac
 import json
 import time
 import secrets
-from . import store, agent
+from . import store, agent, senda
 
 TOOLS=frozenset({"calculate","summarize_numbers","sha256_text","compute_graph","matrix_multiply","attention_block","vector_rank"})
+SENDA_DESCRIPTIONS={
+ "senda_catalog":"SENDA capability catalog; args_json {}.",
+ "senda_markets":"Liquify market research; args_json {query?,region?}.",
+ "senda_quote":"Indicative routes, not fills; args_json {inputMint,outputMint,amountRaw}.",
+ "senda_events":"Event research; args_json {query?,limit?}.",
+ "senda_risk":"Risk research; args_json {requestId,instrument,horizon}.",
+ "senda_payment_request":"Unsigned Solana-mainnet USDC request; args_json {to,cents,memo?}. Wallet signature required."
+}
+def money_enabled():
+    import os
+    return os.getenv("ELLIOT_SENDA_ENABLED")=="true" and senda.configured()
+
+def catalog():
+    items={n:agent.TOOLS[n] for n in TOOLS}
+    if money_enabled():
+        items.update({n:{"description":d,"schema":{"type":"object","properties":{"args_json":{"type":"string"}},"required":["args_json"]}} for n,d in SENDA_DESCRIPTIONS.items()})
+    return items
+
 FINAL=frozenset({"completed","failed","cancelled","interrupted"})
 LEASE=30
 MAX_ACTIVE=20
@@ -24,14 +42,26 @@ def init():
 
 def clean(objective,steps):
     if not isinstance(objective,str) or not 3<=len(objective)<=2500:raise ValueError("Invalid objective")
-    steps=agent.normalized_plan({"steps":steps})
-    if any(s["tool"] not in TOOLS for s in steps):raise ValueError("Only bounded computation tools may execute in this worker")
-    if any(set(s["args"])!=set(agent.TOOLS[s["tool"]]["schema"].get("required",[])) or any(not isinstance(v,str) for v in s["args"].values()) for s in steps):raise ValueError("Invalid tool arguments")
-    return steps
+    if not isinstance(steps,list) or not 1<=len(steps)<=6:raise ValueError("Plan requires 1–6 steps")
+    out=[]
+    for step in steps:
+        if not isinstance(step,dict) or not isinstance(step.get("tool"),str):raise ValueError("Invalid step")
+        name=step["tool"]
+        if name in SENDA_DESCRIPTIONS:
+            args=step.get("args")
+            if not isinstance(args,dict) or set(args)!={"args_json"}:raise ValueError("Invalid SENDA arguments")
+            senda.validate(name,args["args_json"])
+            out.append({"tool":name,"args":args,"reason":str(step.get("reason",""))[:200]})
+        elif name in TOOLS:
+            step=agent.normalized_plan({"steps":[step]})[0]
+            if set(step["args"])!=set(agent.TOOLS[name]["schema"].get("required",[])) or any(not isinstance(v,str) for v in step["args"].values()):raise ValueError("Invalid tool arguments")
+            out.append(step)
+        else:raise ValueError("Tool outside worker authority")
+    return out
 
 def preview(objective,steps,agent_id,thread_id):
     steps=clean(objective,steps)
-    if agent_id not in {"elliot","architect","auditor","scout","matdaemon"}:raise ValueError("Unknown Python specialist")
+    if agent_id not in {"elliot","architect","auditor","scout","matdaemon","money","trader","chain"}:raise ValueError("Unknown Python specialist")
     if thread_id is not None and (not isinstance(thread_id,str) or len(thread_id)>100):raise ValueError("Invalid thread reference")
     body={"objective":objective,"steps":steps,"agent_id":agent_id,"thread_id":thread_id}
     return {**body,"approval_digest":agent.digest(body)}
@@ -39,6 +69,7 @@ def preview(objective,steps,agent_id,thread_id):
 def submit(objective,steps,agent_id,thread_id,approval_digest,request_id):
     init()
     p=preview(objective,steps,agent_id,thread_id)
+    if any(x["tool"] in SENDA_DESCRIPTIONS for x in p["steps"]) and not money_enabled():raise ValueError("SENDA disabled or not configured")
     if not hmac.compare_digest(p["approval_digest"],approval_digest):raise ValueError("Plan changed; review again")
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
