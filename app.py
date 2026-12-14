@@ -7,9 +7,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from elliot import agent, integrations, proof
+from elliot import preview_service
 
 ROOT=Path(__file__).resolve().parent
 app=FastAPI(title="Elliot Intelligence Studio",version="0.2.0")
+app.include_router(preview_service.router)
 if (ROOT/"public"/"assets").is_dir():
     app.mount("/assets",StaticFiles(directory=ROOT/"public"/"assets"),name="assets")
 TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph","matrix_multiply","attention_block","vector_rank"}
