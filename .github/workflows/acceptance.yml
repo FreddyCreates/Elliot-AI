@@ -15,6 +15,7 @@ jobs:
       - run: python -m pytest -q
       - run: node --check static/app.js
       - run: node tests/hosted_harness.cjs
+      - run: node tests/research_agents.cjs
       - run: |
           for f in public/assets/*.js public/sw.js; do
             if [[ "$f" == *model-worker.js ]]; then node --input-type=module --check < "$f"; else node --check "$f"; fi
