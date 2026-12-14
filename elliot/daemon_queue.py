@@ -1,0 +1,125 @@
+"""Persistent bounded Python agent jobs. Separate worker process; no browser dependency."""
+from __future__ import annotations
+import hashlib
+import hmac
+import json
+import time
+import secrets
+from . import store, agent
+
+TOOLS=frozenset({"calculate","summarize_numbers","sha256_text","compute_graph","matrix_multiply","attention_block","vector_rank"})
+FINAL=frozenset({"completed","failed","cancelled","interrupted"})
+LEASE=30
+MAX_ACTIVE=20
+
+def init():
+    with store.connect() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS daemon_jobs (
+        id TEXT PRIMARY KEY, request_id TEXT UNIQUE NOT NULL, objective TEXT NOT NULL,
+        agent_id TEXT NOT NULL, thread_id TEXT, steps TEXT NOT NULL, digest TEXT NOT NULL,
+        state TEXT NOT NULL, results TEXT NOT NULL, receipt TEXT, lease TEXT,
+        lease_until REAL, cancel_requested INTEGER NOT NULL DEFAULT 0,
+        created TEXT NOT NULL, updated TEXT NOT NULL)""")
+
+def clean(objective,steps):
+    if not isinstance(objective,str) or not 3<=len(objective)<=2500:raise ValueError("Invalid objective")
+    steps=agent.normalized_plan({"steps":steps})
+    if any(s["tool"] not in TOOLS for s in steps):raise ValueError("Only bounded computation tools may execute in this worker")
+    if any(set(s["args"])!=set(agent.TOOLS[s["tool"]]["schema"].get("required",[])) or any(not isinstance(v,str) for v in s["args"].values()) for s in steps):raise ValueError("Invalid tool arguments")
+    return steps
+
+def preview(objective,steps,agent_id,thread_id):
+    steps=clean(objective,steps)
+    if agent_id not in {"elliot","architect","auditor","scout","matdaemon"}:raise ValueError("Unknown Python specialist")
+    if thread_id is not None and (not isinstance(thread_id,str) or len(thread_id)>100):raise ValueError("Invalid thread reference")
+    body={"objective":objective,"steps":steps,"agent_id":agent_id,"thread_id":thread_id}
+    return {**body,"approval_digest":agent.digest(body)}
+
+def submit(objective,steps,agent_id,thread_id,approval_digest,request_id):
+    init()
+    p=preview(objective,steps,agent_id,thread_id)
+    if not hmac.compare_digest(p["approval_digest"],approval_digest):raise ValueError("Plan changed; review again")
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        old=db.execute("SELECT * FROM daemon_jobs WHERE request_id=?",(request_id,)).fetchone()
+        if old:
+            if old["digest"]!=approval_digest:raise ValueError("Request ID already used for different work")
+            return unpack(old)
+        count=db.execute("SELECT COUNT(*) FROM daemon_jobs WHERE state IN ('queued','running')").fetchone()[0]
+        if count>=MAX_ACTIVE:raise ValueError("Worker queue full")
+        jid=store.uid("job");stamp=store.utc()
+        db.execute("INSERT INTO daemon_jobs(id,request_id,objective,agent_id,thread_id,steps,digest,state,results,created,updated) VALUES(?,?,?,?,?,?,?,'queued','[]',?,?)",(jid,request_id,objective,agent_id,thread_id,json.dumps(p["steps"]),approval_digest,stamp,stamp))
+        db.execute("COMMIT")
+    return get(jid)
+
+def unpack(r):
+    d=dict(r);d["steps"]=json.loads(d["steps"]);d["results"]=json.loads(d["results"]);d["receipt"]=json.loads(d["receipt"]) if d["receipt"] else None
+    d.pop("lease",None);d.pop("lease_until",None)
+    return d
+
+def get(jid):
+    init()
+    with store.connect() as db:r=db.execute("SELECT * FROM daemon_jobs WHERE id=?",(jid,)).fetchone()
+    if not r:raise KeyError("Job missing")
+    return unpack(r)
+
+def listing():
+    init()
+    return [unpack(r) for r in store.rows("SELECT * FROM daemon_jobs ORDER BY created DESC LIMIT 100")]
+
+def receipt(row,state,results):
+    body={"schema":"elliot.daemon.receipt.v1","id":row["id"],"plan_digest":row["digest"],"result_digest":agent.digest(results),"state":state,"at":store.utc(),"attestation":"controller HMAC; trusted bounded Python process, not VM attestation"}
+    body["hmac_sha256"]=hmac.new(store.receipt_key(".daemon-key"),agent.digest(body).encode(),hashlib.sha256).hexdigest()
+    return body
+
+def finish_row(db,row,state,results):
+    db.execute("UPDATE daemon_jobs SET state=?,results=?,receipt=?,lease=NULL,lease_until=NULL,updated=? WHERE id=?",(state,json.dumps(results),json.dumps(receipt(row,state,results)),store.utc(),row["id"]))
+
+def claim():
+    init()
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        for r in db.execute("SELECT * FROM daemon_jobs WHERE state='running' AND lease_until<?",(time.time(),)).fetchall():
+            finish_row(db,r,"interrupted",json.loads(r["results"]))
+        r=db.execute("SELECT * FROM daemon_jobs WHERE state='queued' ORDER BY created,id LIMIT 1").fetchone()
+        if not r:db.execute("COMMIT");return None
+        token=secrets.token_hex(24)
+        db.execute("UPDATE daemon_jobs SET state='running',lease=?,lease_until=?,updated=? WHERE id=?",(token,time.time()+LEASE,store.utc(),r["id"]))
+        db.execute("COMMIT")
+        return unpack(r),token
+
+def heartbeat(jid,token):
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        r=db.execute("SELECT state,lease,lease_until,cancel_requested FROM daemon_jobs WHERE id=?",(jid,)).fetchone()
+        if not r or r["state"]!="running" or r["lease"]!=token or r["lease_until"]<time.time() or r["cancel_requested"]:
+            db.execute("COMMIT");return False
+        db.execute("UPDATE daemon_jobs SET lease_until=?,updated=? WHERE id=?",(time.time()+LEASE,store.utc(),jid))
+        db.execute("COMMIT");return True
+
+def checkpoint(jid,token,results,final=None):
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        r=db.execute("SELECT * FROM daemon_jobs WHERE id=?",(jid,)).fetchone()
+        if not r or r["state"]!="running" or r["lease"]!=token or r["lease_until"]<time.time():db.execute("COMMIT");return False
+        if r["cancel_requested"]:final="cancelled"
+        if final:finish_row(db,r,final,results)
+        else:db.execute("UPDATE daemon_jobs SET results=?,updated=? WHERE id=?",(json.dumps(results),store.utc(),jid))
+        db.execute("COMMIT");return not final
+
+def cancel(jid):
+    init()
+    with store.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        r=db.execute("SELECT * FROM daemon_jobs WHERE id=?",(jid,)).fetchone()
+        if not r:raise KeyError("Job missing")
+        if r["state"]=="queued":finish_row(db,r,"cancelled",[])
+        elif r["state"]=="running":db.execute("UPDATE daemon_jobs SET cancel_requested=1,updated=? WHERE id=?",(store.utc(),jid))
+        db.execute("COMMIT")
+    return get(jid)
+
+def verify(jid):
+    j=get(jid);p=j["receipt"]
+    if not p:return False
+    body={k:v for k,v in p.items() if k!="hmac_sha256"}
+    return (p["id"]==jid and p["state"]==j["state"] and p["plan_digest"]==preview(j["objective"],j["steps"],j["agent_id"],j["thread_id"])["approval_digest"]==j["digest"] and p["result_digest"]==agent.digest(j["results"]) and hmac.compare_digest(p["hmac_sha256"],hmac.new(store.receipt_key(".daemon-key"),agent.digest(body).encode(),hashlib.sha256).hexdigest()))
