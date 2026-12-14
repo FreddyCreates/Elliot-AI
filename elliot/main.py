@@ -230,7 +230,35 @@ async def mcp(request:Request):
         return {"jsonrpc":"2.0","id":rid,"result":{"content":[{"type":"text","text":str(exc)}],"isError":True}}
     return {"jsonrpc":"2.0","id":rid,"result":result}
 
-# Durable worker lane: owner authenticated; no public anonymous queue.
+# Durable worker lane: separate scoped credential, no public anonymous queue.
+def daemon_auth(authorization:str|None=Header(None)):
+    key=os.getenv("ELLIOT_DAEMON_KEY","")
+    if len(key)<24 or key in {os.getenv("ELLIOT_API_KEY"),os.getenv("ELLIOT_MCP_KEY")}:
+        raise HTTPException(503,"Configure a distinct ELLIOT_DAEMON_KEY")
+    if not authorization or not hmac.compare_digest(authorization.encode(),("Bearer "+key).encode()):
+        raise HTTPException(401,"Invalid daemon credential")
+    return True
+
+@app.middleware("http")
+async def daemon_cors(request,call_next):
+    if not request.url.path.startswith("/api/daemon/"):
+        return await call_next(request)
+    origin=request.headers.get("origin")
+    allowed={x.strip() for x in os.getenv("ELLIOT_DAEMON_ORIGINS","").split(",") if x.strip()}
+    if origin and origin not in allowed:
+        return JSONResponse({"detail":"Daemon origin not allowed"},status_code=403)
+    if request.method=="OPTIONS" and origin:
+        response=Response(status_code=204)
+    else:
+        response=await call_next(request)
+    if origin:
+        response.headers["Access-Control-Allow-Origin"]=origin
+        response.headers["Access-Control-Allow-Methods"]="GET, POST, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"]="Authorization, Content-Type"
+        response.headers["Vary"]="Origin"
+    response.headers["Cache-Control"]="no-store"
+    return response
+
 class DaemonPlan(TypedPlan):
     agent_id:str=Field(default="matdaemon",max_length=40)
     thread_id:str|None=Field(default=None,max_length=100)
@@ -239,31 +267,31 @@ class DaemonSubmit(DaemonPlan):
     approval_digest:str=Field(pattern=r"^[a-f0-9]{64}$")
     request_id:str=Field(min_length=12,max_length=100,pattern=r"^[A-Za-z0-9_-]+$")
 
-@app.get("/api/daemon/capabilities",dependencies=[Depends(auth)])
+@app.get("/api/daemon/capabilities",dependencies=[Depends(daemon_auth)])
 def daemon_capabilities():
     return {"mode":"separate persistent Python process","tools":[{"name":n,"inputSchema":agent.TOOLS[n]["schema"],"description":agent.TOOLS[n]["description"]} for n in sorted(daemon_queue.TOOLS)],"worker_online_verified":False,"agents":["elliot","architect","auditor","scout","matdaemon"]}
 
-@app.post("/api/daemon/preview",dependencies=[Depends(auth)])
+@app.post("/api/daemon/preview",dependencies=[Depends(daemon_auth)])
 def daemon_preview(body:DaemonPlan):
     try:return daemon_queue.preview(**body.model_dump())
     except ValueError as e:raise HTTPException(422,str(e)) from e
 
-@app.post("/api/daemon/jobs",status_code=202,dependencies=[Depends(auth)])
+@app.post("/api/daemon/jobs",status_code=202,dependencies=[Depends(daemon_auth)])
 def daemon_submit(body:DaemonSubmit):
     try:return daemon_queue.submit(**body.model_dump())
     except ValueError as e:raise HTTPException(409,str(e)) from e
 
-@app.get("/api/daemon/jobs",dependencies=[Depends(auth)])
+@app.get("/api/daemon/jobs",dependencies=[Depends(daemon_auth)])
 def daemon_list():return daemon_queue.listing()
 
-@app.get("/api/daemon/jobs/{jid}",dependencies=[Depends(auth)])
+@app.get("/api/daemon/jobs/{jid}",dependencies=[Depends(daemon_auth)])
 def daemon_get(jid:str):
     try:
         value=daemon_queue.get(jid)
         return {**value,"receipt_valid":daemon_queue.verify(jid)}
     except KeyError:raise HTTPException(404,"Job missing")
 
-@app.post("/api/daemon/jobs/{jid}/cancel",dependencies=[Depends(auth)])
+@app.post("/api/daemon/jobs/{jid}/cancel",dependencies=[Depends(daemon_auth)])
 def daemon_cancel(jid:str):
     try:return daemon_queue.cancel(jid)
     except KeyError:raise HTTPException(404,"Job missing")
