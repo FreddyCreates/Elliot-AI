@@ -20,6 +20,7 @@ def init():
         state TEXT NOT NULL, results TEXT NOT NULL, receipt TEXT, lease TEXT,
         lease_until REAL, cancel_requested INTEGER NOT NULL DEFAULT 0,
         created TEXT NOT NULL, updated TEXT NOT NULL)""")
+        db.execute("CREATE TABLE IF NOT EXISTS daemon_heartbeat (worker TEXT PRIMARY KEY, seen REAL NOT NULL)")
 
 def clean(objective,steps):
     if not isinstance(objective,str) or not 3<=len(objective)<=2500:raise ValueError("Invalid objective")
@@ -123,3 +124,13 @@ def verify(jid):
     if not p:return False
     body={k:v for k,v in p.items() if k!="hmac_sha256"}
     return (p["id"]==jid and p["state"]==j["state"] and p["plan_digest"]==preview(j["objective"],j["steps"],j["agent_id"],j["thread_id"])["approval_digest"]==j["digest"] and p["result_digest"]==agent.digest(j["results"]) and hmac.compare_digest(p["hmac_sha256"],hmac.new(store.receipt_key(".daemon-key"),agent.digest(body).encode(),hashlib.sha256).hexdigest()))
+
+def pulse(worker):
+    with store.connect() as db:
+        db.execute("INSERT INTO daemon_heartbeat(worker,seen) VALUES(?,?) ON CONFLICT(worker) DO UPDATE SET seen=excluded.seen",(worker,time.time()))
+        db.execute("DELETE FROM daemon_heartbeat WHERE seen<?",(time.time()-3600,))
+
+def status():
+    init()
+    recent=store.rows("SELECT worker,seen FROM daemon_heartbeat WHERE seen>? ORDER BY seen DESC",(time.time()-LEASE,))
+    return {"worker_online_verified":bool(recent),"workers_recent":len(recent),"heartbeat_max_age_seconds":LEASE}
