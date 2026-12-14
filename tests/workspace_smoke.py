@@ -18,7 +18,12 @@ try:
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.goto(base)
         expect(page.locator("#conn-caption")).to_have_text("Device workspace · local storage")
-        def nav(name):page.locator(".bottom-tabs [data-view="+name+"]").click()
+        def nav(name):
+            tab=page.locator(".bottom-tabs [data-view="+name+"]")
+            if tab.count():tab.click()
+            else:
+                page.locator("#open-drawer").click()
+                page.locator(".sidebar [data-view="+name+"]").click()
         def create(name,brief,role=None):
             page.locator("#workspace-name").fill(name)
             page.locator("#workspace-brief").fill(brief)

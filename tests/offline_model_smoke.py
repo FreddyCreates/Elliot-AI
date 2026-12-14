@@ -26,7 +26,8 @@ try:
         page.wait_for_function("Boolean(window.ElliotSDK && navigator.serviceWorker.controller)",timeout=60000)
         assert page.locator("#hub-search").count()==1
         assert page.locator("#library-model option").count()>=4
-        page.locator(".bottom-tabs [data-view=research]").click()
+        page.locator("#open-drawer").click()
+        page.locator(".sidebar [data-view=research]").click()
         page.locator("#hub-query").fill("SmolLM2-135M-Instruct")
         page.locator("#hub-search button").click()
         candidate=page.locator("#hub-results button").filter(has_text="onnx-community/SmolLM2-135M-Instruct-ONNX-MHA").first
