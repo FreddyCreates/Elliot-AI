@@ -31,6 +31,10 @@ async def headers(request, call_next):
 @app.get("/")
 def home():return FileResponse(ROOT/"public"/"index.html")
 
+@app.get("/recover.html")
+def recovery():
+    return FileResponse(ROOT/"public"/"recover.html",headers={"Cache-Control":"no-store"})
+
 @app.get("/sw.js")
 def service_worker():
     return FileResponse(ROOT/"public"/"sw.js",media_type="application/javascript",headers={"Cache-Control":"no-cache","Service-Worker-Allowed":"/"})

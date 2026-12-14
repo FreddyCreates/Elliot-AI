@@ -190,3 +190,7 @@ Elliot calls the original MatDaemon SDK pinned to `deefe2aa5e2d75087e121560cea3d
 ## Persistent Python background engine
 
 The private controller serves /api/daemon/* under a separate ELLIOT_DAEMON_KEY (24+ characters, distinct from owner and MCP credentials). Set ELLIOT_DAEMON_ORIGINS to the exact allowed browser origins. Run the HTTP controller and `python -m elliot.daemon_worker` as separate processes against the same persistent ELLIOT_DB volume. Use TLS on non-loopback hosts. The Subagents sheet pairs to that private origin using an in-memory credential, prepares a plan with the selected local model or explicit tool routing, and submits only after reviewing the exact digest. The host runs trusted bounded Python and MatDaemon tools, not arbitrary code; leases, cancellation, durable results and controller HMAC receipts persist independent of the browser. Reconnect to view jobs. No public anonymous job queue, VM attestation, or automatic remote provisioning is provided.
+
+### Mobile recovery
+
+`/recover.html` repairs only the app-shell cache and resets model selection without deleting chats, documents or model weights. iOS workers release after inference; chat and local delegation share a Web Lock when supported. Larger models require explicit consent. Interrupted session detection is best effort, not a confirmed OOM diagnosis.
