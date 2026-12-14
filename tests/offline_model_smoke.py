@@ -54,6 +54,22 @@ try:
         print("FROZEN_MODEL_EVIDENCE",json.dumps(suite))
         os.makedirs("evidence",exist_ok=True)
         with open("evidence/layer-and-model-research.json","w") as out:json.dump({"layer":layer,"suite":suite,"offline":result},out,indent=2)
+        # Imported local file -> scoped native specialist -> stored receipt -> chat delivery.
+        delegated=page.evaluate("""async()=>{
+          const values=Float32Array.from({length:512},(_,i)=>((i%15)-7)*.125);
+          const header=new TextEncoder().encode(JSON.stringify({weight:{dtype:'F32',shape:[8,64],data_offsets:[0,values.byteLength]}}));
+          const len=new ArrayBuffer(8);new DataView(len).setBigUint64(0,BigInt(header.length),true);
+          const imported=await ElliotResearch.importWeights(new File([len,header,values.buffer],'fixture.safetensors'));
+          const api=elliotBrowser,profiles=await api.request('/api/agents','GET');
+          const t=await api.request('/api/threads','POST',{title:'Research acceptance'});
+          const rows=await ElliotJobs.launch([{agent_id:'auditor',objective:'Validate sampled weights',kind:'layer_research',research_input:{weight_id:imported.id,tensor:'weight',start:0,cols:64,target:.025}}],profiles,{thread_id:t.id,room_id:null},api.selected(),api);
+          const j=rows[0];if(j.state!=='completed')throw Error(JSON.stringify(j));
+          const receipt=await ElliotResearch.get('runs',j.research_id);
+          const delivery=await api.request('/api/deliveries/'+j.id,'POST',{});
+          return {state:j.state,receipt:receipt.data.result,delivery:delivery.content,digest:j.result_sha256};
+        }""")
+        assert delegated["receipt"]["passed"] and delegated["state"]=="completed" and delegated["digest"] and "Layer research complete" in delegated["delivery"],delegated
+        print("DELEGATED_RESEARCH_EVIDENCE",json.dumps(delegated))
         assert not errors,errors
         page.screenshot(path="elliot-offline.png")
         browser.close()

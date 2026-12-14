@@ -67,7 +67,7 @@ async function request(path,method,body){
   const j=globalThis.ElliotJobs?.get(path.split('/')[3]);if(!j||j.state!=='completed')throw Error('Completed delivery not found');
   const t=db.threads.find(t=>t.id===j.thread_id);if(!t||(t.room_id||null)!==(j.room_id||null))throw Error('Original conversation missing or scope changed');
   if(method!=='POST')throw Error('Use explicit delivery import');
-  return change(()=>{const old=t.messages.find(m=>m.delivery_id===j.id);if(old)return old;const m={role:'assistant',agent:j.agent_name,model:j.model.label,delivery_id:j.id,content:(j.mission_id?'Review-only mission '+j.mission_id+'\n':'')+j.text};t.messages.push(m);t.updated=now();return m})
+  return change(()=>{const old=t.messages.find(m=>m.delivery_id===j.id);if(old)return old;const m={role:'assistant',agent:j.agent_name,model:j.kind==='layer_research'?'Native numerical worker':j.model.label,delivery_id:j.id,content:(j.mission_id?'Review-only mission '+j.mission_id+'\n':'')+j.text};t.messages.push(m);t.updated=now();return m})
  }
  if(path.startsWith('/api/threads/')){const t=db.threads.find(x=>x.id===path.split('/')[3]);return t?.messages||[]}
  if(path==='/api/chat'){

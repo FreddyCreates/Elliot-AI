@@ -17,6 +17,20 @@ $('quant-run').onclick=()=>action(async()=>{const {v,meta}=await selectedSample(
  const sourceHash=await R.digest(new Float32Array(v).buffer);last=await R.record('quantization',{meta,source_float32_sha256:sourceHash,distribution,sweep,elapsed_ms:elapsed,scope:'Sample-only packed reference codec; not a runnable transformed model. No model quality or acceleration claim.'});out('quant-result',last.data)});
 $('optimize-run').onclick=()=>action(async()=>{const {v,meta}=await selectedSample(),start=performance.now(),result=ElliotExperiment.optimize(v,Number($('quant-threshold').value));last=await R.record('atomic-optimization',{meta,source_float32_sha256:await R.digest(new Float32Array(v).buffer),...result,elapsed_ms:performance.now()-start});out('optimize-result',last.data)});
 $('layer-run').onclick=()=>action(async()=>{const {v,meta}=await selectedSample(),cols=Number($('layer-columns').value),raw=$('layer-activations').value.trim(),activations=raw?JSON.parse(raw):null;if(meta.shape&&(meta.shape.length!==2||meta.shape[1]!==cols||meta.offset%cols))throw Error('Choose a 2D tensor and a row-aligned sample matching its input columns');const n=Math.floor(v.length/cols)*cols,values=Float32Array.from(v).slice(0,n);const result=await ElliotResearchAgents.layer(values,cols,Number($('quant-threshold').value),activations);last=await R.record('layer-output',{meta,source_float32_sha256:await R.digest(values.buffer),activation_input_sha256:activations?await R.digest(new TextEncoder().encode(JSON.stringify(activations))):null,...result});out('layer-result',last.data)});
+$('delegate-layer').onclick=()=>action(async()=>{
+ if(!imported||!$('tensor-name').value)throw Error('Import and select a stored tensor first');
+ const t=imported.tensors.find(x=>x.name===$('tensor-name').value),cols=Number($('layer-columns').value),start=Number($('tensor-offset').value||0),target=Number($('quant-threshold').value);
+ if(t.shape.length!==2||t.shape[1]!==cols)throw Error('Choose a matrix tensor with matching columns');
+ if($('layer-activations').value.trim())throw Error('Delegated mode uses frozen synthetic probes; direct study supports supplied activation vectors');
+ const api=window.elliotBrowser,profiles=await api.request('/api/agents','GET'),grant={weight_id:imported.id,tensor:t.name,start,cols,target};
+ const spec=ElliotJobs.validate([{agent_id:'auditor',objective:'Validate layer '+t.name+' from '+imported.name,kind:'layer_research',research_input:grant}],profiles);
+ if(!confirm('Authorize local tensor sample research?\nFile: '+imported.name+'\nTensor: '+t.name+'\nStart: '+start+' · columns: '+cols+' · output error budget: '+target+'\nNo network or checkpoint changes.'))return;
+ let thread=(await api.request('/api/threads','GET')).find(x=>x.id===threadId);
+ if(!thread){thread=await api.request('/api/threads','POST',{title:'Atomic layer research',...window.ElliotWorkspace.context()});threadId=thread.id;await loadThreads()}
+ void ElliotJobs.launch(spec,profiles,{thread_id:thread.id,room_id:thread.room_id||null},api.selected(),api).then(rows=>{$('research-status').textContent=rows[0].state==='completed'?'Research delivered to Subagents inbox.':'Research job '+rows[0].state}).catch(e=>{$('research-status').textContent=e.message});
+ out('layer-result','Authorized research job. Check Subagents activity and deliveries.');
+});
+window.ElliotResearchView={open:r=>{last=r;out('layer-result',r.data);$('research-status').textContent='Opened research receipt '+r.id}};
 $('benchmark-suite').onclick=()=>action(async()=>{const result=await ElliotResearchAgents.benchmark(window.elliotBrowser,status=>$('research-status').textContent=status);last=await R.record('frozen-benchmark',result);out('benchmark-suite-result',result)});
 $('export-research').onclick=()=>{if(last)download('elliot-research-'+last.id+'.json',last);else out('research-status','Run a study first')};
 $('benchmark-run').onclick=()=>action(async()=>{const prompt=$('benchmark-prompt').value.trim();if(!prompt)throw Error('Provide a benchmark prompt');const r=await window.elliotBrowser.benchmark(prompt);last=await R.record('generation',r);out('benchmark-result',r)});

@@ -11,10 +11,11 @@ const suite=Object.freeze([
 let active=false;
 const norm=s=>String(s).trim().toLowerCase().replace(/[.!?]$/,'').trim();
 function score(text,expected){return norm(text)===norm(expected)}
-function layer(values,cols,target,activations=null){return new Promise((resolve,reject)=>{
+function layer(values,cols,target,activations=null,signal=null){return new Promise((resolve,reject)=>{
+ if(signal?.aborted){reject(Error('Cancelled by user'));return}
  const worker=new Worker('/assets/research-worker.js');let done=false;
- const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);worker.terminate();err?reject(err):resolve(value)};
- const timer=setTimeout(()=>finish(Error('Numerical research deadline exceeded')),30000);
+ const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',cancel);worker.terminate();err?reject(err):resolve(value)};
+ const cancel=()=>finish(Error('Cancelled by user'));const timer=setTimeout(()=>finish(Error('Numerical research deadline exceeded')),30000);signal?.addEventListener('abort',cancel,{once:true});
  worker.onmessage=e=>e.data.error?finish(Error(e.data.error)):finish(null,e.data);
  worker.onerror=()=>finish(Error('Local numerical worker failed'));worker.postMessage({values,cols,target,activations});
 })}
