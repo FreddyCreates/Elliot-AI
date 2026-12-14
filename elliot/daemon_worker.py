@@ -7,6 +7,8 @@ import os
 import subprocess
 import sys
 import time
+import uuid
+import threading
 from . import daemon_queue as q, agent, store
 
 def leaf():
@@ -70,7 +72,14 @@ def main():
     store.init()
     store.receipt_key(".daemon-key")
     q.init()
+    worker=uuid.uuid4().hex
+    q.pulse(worker)
     if args.once:run_once();return
+    def pulse_loop():
+        while True:
+            q.pulse(worker)
+            time.sleep(5)
+    threading.Thread(target=pulse_loop,daemon=True).start()
     while True:
         if not run_once():time.sleep(.5)
 
