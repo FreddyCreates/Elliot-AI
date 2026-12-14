@@ -9,13 +9,14 @@ import sys
 import time
 import uuid
 import threading
-from . import daemon_queue as q, agent, store
+from . import daemon_queue as q, agent, store, senda
 
 def leaf():
     data=json.loads(sys.stdin.read(24000))
     name=data["tool"]
-    if name not in q.TOOLS:raise ValueError("Tool outside worker authority")
-    result=asyncio.run(agent.tool(name,data["args"]))
+    if name in q.SENDA_DESCRIPTIONS and q.money_enabled():result=asyncio.run(senda.execute(name,data["args"]["args_json"]))
+    elif name in q.TOOLS:result=asyncio.run(agent.tool(name,data["args"]))
+    else:raise ValueError("Tool outside worker authority or disabled")
     raw=json.dumps(result,allow_nan=False)
     if len(raw)>100000:raise ValueError("Result exceeds delivery budget")
     print(raw)
@@ -24,6 +25,9 @@ def run_step(job_id,token,step,timeout=90):
     env={**os.environ,"OPENBLAS_NUM_THREADS":"1","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
     # Child needs no provider credentials. Inherit only runtime essentials.
     env={k:v for k,v in env.items() if k in {"PATH","PYTHONPATH","HOME","LANG","LC_ALL","SYSTEMROOT","OPENBLAS_NUM_THREADS","OMP_NUM_THREADS","MKL_NUM_THREADS"}}
+    if step['tool'] in q.SENDA_DESCRIPTIONS:
+        if not q.money_enabled():raise ValueError('SENDA integration disabled')
+        for k in ('ELLIOT_SENDA_ENABLED','SENDA_SERVICE_ORIGIN','SENDA_SERVICE_TOKEN'):env[k]=os.environ[k]
     child=subprocess.Popen([sys.executable,"-m","elliot.daemon_worker","--leaf"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env=env)
     deadline=time.monotonic()+timeout
     first=True
