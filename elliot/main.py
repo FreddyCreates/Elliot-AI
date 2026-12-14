@@ -269,7 +269,7 @@ class DaemonSubmit(DaemonPlan):
 
 @app.get("/api/daemon/capabilities",dependencies=[Depends(daemon_auth)])
 def daemon_capabilities():
-    return {"mode":"separate persistent Python process","tools":[{"name":n,"inputSchema":agent.TOOLS[n]["schema"],"description":agent.TOOLS[n]["description"]} for n in sorted(daemon_queue.TOOLS)],"worker_online_verified":False,"agents":["elliot","architect","auditor","scout","matdaemon"]}
+    return {"mode":"separate persistent Python process","tools":[{"name":n,"inputSchema":agent.TOOLS[n]["schema"],"description":agent.TOOLS[n]["description"]} for n in sorted(daemon_queue.TOOLS)],**daemon_queue.status(),"agents":["elliot","architect","auditor","scout","matdaemon"]}
 
 @app.post("/api/daemon/preview",dependencies=[Depends(daemon_auth)])
 def daemon_preview(body:DaemonPlan):
