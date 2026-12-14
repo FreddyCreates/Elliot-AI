@@ -29,7 +29,7 @@ async function browse(reset=false){
   category.textContent=' · '+(m.pipeline_tag||'unknown task')+' · '+(Number(m.downloads)||0)+' downloads';
   row.append(name,category);
   if(m.pipeline_tag==='text-generation' || (Array.isArray(m.tags)&&m.tags.includes('onnx'))){
-   const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Inspect & add ONNX format';
+   const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=id+' · Inspect & add ONNX format';
    b.onclick=()=>run(()=>inspect(id,detail));row.append(b,detail)
   }else row.append(document.createTextNode(' · Browse on Hugging Face; requires compatible ONNX files to run locally.'));
   root.append(row)
