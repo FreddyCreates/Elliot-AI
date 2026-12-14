@@ -1,0 +1,25 @@
+services:
+  controller:
+    build: .
+    environment:
+      ELLIOT_API_KEY: ${ELLIOT_API_KEY:?set owner key}
+      ELLIOT_DAEMON_KEY: ${ELLIOT_DAEMON_KEY:?set scoped daemon key}
+      ELLIOT_DAEMON_ORIGINS: ${ELLIOT_DAEMON_ORIGINS:-http://localhost:8000}
+    volumes:
+      - elliot-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+  worker:
+    build: .
+    command: ["python","-m","elliot.daemon_worker"]
+    healthcheck:
+      disable: true
+    volumes:
+      - elliot-data:/data
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  elliot-data:
