@@ -71,7 +71,7 @@ async def preview(body:PreviewRequest):
             if existing.status_code!=200:
                 raise HTTPException(422,"Vercel project not accessible with this token")
             result=await client.post("https://api.vercel.com/v13/deployments",params=params,headers=headers,
-                  json={"name":body.project,"files":files,"projectSettings":{"framework":None}})
+                  json={"name":body.project,"target":"preview","files":files,"projectSettings":{"framework":None}})
             if result.status_code not in (200,201,202):
                 raise HTTPException(502,"Vercel declined preview, HTTP "+str(result.status_code))
             data=result.json()

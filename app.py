@@ -19,7 +19,8 @@ TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph","matrix_mul
 @app.middleware("http")
 async def headers(request, call_next):
     size=request.headers.get("content-length")
-    if size and (not size.isdigit() or int(size)>32768):return JSONResponse({"detail":"Request too large"},status_code=413)
+    limit=300000 if request.url.path=="/api/public/forge/preview" else 32768
+    if size and (not size.isdigit() or int(size)>limit):return JSONResponse({"detail":"Request too large"},status_code=413)
     response=await call_next(request)
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["Referrer-Policy"]="no-referrer"
