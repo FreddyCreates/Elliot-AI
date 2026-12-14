@@ -65,4 +65,6 @@ jobs:
         if: always()
         with:
           name: offline-model-evidence
-          path: elliot-offline.png
+          path: |
+            elliot-offline.png
+            evidence/layer-and-model-research.json

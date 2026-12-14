@@ -44,6 +44,17 @@ try:
         assert result["network_online"] is False and result["model_files_local_only"] and result["text"].strip(),result
         assert not errors,errors
         print("OFFLINE_GENERATION_EVIDENCE",json.dumps(result))
+        # New research path: actual worker using the same cached shell, offline.
+        layer=page.evaluate("""async()=>await ElliotSDK.layerResearch(Array.from({length:512},(_,i)=>((i%15)-7)*.125),64,.025)""")
+        assert layer["result"]["passed"] and layer["result"]["candidate_holdout"]["packed_bytes"]<layer["result"]["baseline_holdout"]["packed_bytes"],layer
+        print("LAYER_OUTPUT_EVIDENCE",json.dumps(layer["result"]))
+        suite=page.evaluate("ElliotSDK.benchmarkSuite()")
+        assert suite["completed"]==suite["total"]==5,suite
+        assert all(isinstance(x["actual"],str) and x["actual"].strip() and x["generation_ms"]>0 for x in suite["cases"]),suite
+        print("FROZEN_MODEL_EVIDENCE",json.dumps(suite))
+        os.makedirs("evidence",exist_ok=True)
+        with open("evidence/layer-and-model-research.json","w") as out:json.dump({"layer":layer,"suite":suite,"offline":result},out,indent=2)
+        assert not errors,errors
         page.screenshot(path="elliot-offline.png")
         browser.close()
 finally:
