@@ -7,7 +7,7 @@ const safeName=s=>String(s||"model.bin").replace(/[/\\\\<>:"|?*\x00-\x1f]/g,"_")
 const filesMap=new Map();let driveToken="",tokenExpiry=0,clientId="",driveClient=null,driveBusy=false;
 function pass(){const p=$("vault-passphrase").value;if(p.length<12||p.length>500)throw Error("Use a 12–500 character workspace backup passphrase.");return p}
 function model(){const id=$("library-model").value||window.elliotBrowser.selected();const m=globalThis.ELLIOT_MODELS[id];if(!m)throw Error("Select an available model");return m}
-function controls(busy){for(const id of ["vault-export","vault-restore","vault-drive-backup","vault-drive-list","vault-drive-restore","vault-drive-upload","vault-model-links","vault-model-dir"])$(id).disabled=busy}
+function controls(busy){for(const id of ["vault-export","vault-restore","vault-drive-backup","vault-drive-list","vault-drive-restore","vault-drive-upload","vault-model-links","vault-model-dir","vault-model-drive"])$(id).disabled=busy}
 async function run(action){if(driveBusy)return;driveBusy=true;controls(true);try{await action()}catch(e){state(e?.message||String(e))}finally{driveBusy=false;controls(false);$("vault-passphrase").value=""}}
 async function disk(){try{const v=await S.capacity();$("vault-capacity").textContent="Browser storage: "+(v.used_bytes===null?"unknown":(v.used_bytes/1048576).toFixed(1)+" MiB")+" used / "+(v.quota_bytes===null?"unknown":(v.quota_bytes/1048576).toFixed(1)+" MiB quota")+"; "+(v.persistent?"persistent storage granted":"subject to eviction")}catch(e){$("vault-capacity").textContent=e.message}}
 disk();
@@ -82,6 +82,61 @@ $("vault-drive-upload").onclick=()=>run(async()=>{
  await ElliotResearch.record("drive.file.upload",{files:done,scope:"explicit user-selected Files; not browser-cached model weights"});
  state("Uploaded "+done.length+" selected files to Drive. Model cache is unaffected.")
 });
+/* Streams 8 MiB parts from Hugging Face directly to the user's Drive.
+ * No whole-model buffer and no private user file stored on Elliot's server.
+ * Requires HTTP Range/CORS support from the model host and Drive upload host. */
+async function transferRemoteFile(file,prefix){
+ if(!Number.isSafeInteger(file.bytes)||file.bytes<=0)throw Error('Hugging Face did not report a safe size for '+file.path+'. Save to Files and upload manually.');
+ if(file.bytes>12*1024**3)throw Error('Individual model artifact exceeds 12 GiB transfer limit');
+ const mime='application/octet-stream';
+ const name=safeName(prefix+'__'+file.path.replaceAll('/','__'));
+ const session=await authorized('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size',{
+   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':mime,'X-Upload-Content-Length':String(file.bytes)},
+   body:JSON.stringify({name,mimeType:mime,description:'Elliot user-approved Hugging Face model artifact: '+file.path})
+ });
+ if(!session.ok)throw Error('Google Drive upload session failed HTTP '+session.status);
+ const location=session.headers.get('Location');
+ if(!location||!/^https:\/\/(?:www\.googleapis\.com|content\.googleapis\.com|[A-Za-z0-9.-]+\.googleusercontent\.com)\//.test(location))throw Error('Trusted Drive resumable Location not exposed by CORS');
+ let offset=0;
+ const chunk=8*1024*1024;
+ while(offset<file.bytes){
+   const end=Math.min(file.bytes,offset+chunk);
+   const source=await fetch(file.url,{headers:{Range:'bytes='+offset+'-'+(end-1)},cache:'no-store',credentials:'omit'});
+   if(source.status!==206){try{await source.body?.cancel()}catch{}throw Error('Model host did not honor byte-range download (HTTP '+source.status+'). Use Files export.')}
+   const contentRange=source.headers.get('Content-Range')||'';
+   if(!contentRange.startsWith('bytes '+offset+'-'+(end-1)+'/')){try{await source.body?.cancel()}catch{}throw Error('Model host returned unexpected byte range');}
+   const bytes=await source.arrayBuffer();
+   if(bytes.byteLength!==end-offset)throw Error('Short model chunk from Hugging Face');
+   const response=await authorized(location,{
+     method:'PUT',headers:{'Content-Type':mime,'Content-Range':'bytes '+offset+'-'+(end-1)+'/'+file.bytes},
+     body:bytes
+   });
+   if(response.status===200||response.status===201)return await response.json();
+   if(response.status!==308)throw Error('Drive rejected model part HTTP '+response.status);
+   const got=/^bytes=0-(\d+)$/.exec(response.headers.get('Range')||'');
+   if(!got||Number(got[1])+1!==end)throw Error('Drive acknowledgement mismatch; retry from Files');
+   offset=end;
+   state('Sending '+file.path+' to Drive: '+Math.floor(100*offset/file.bytes)+'%');
+ }
+ throw Error('No Drive completion response for '+file.path);
+}
+$('vault-model-drive').onclick=()=>run(async()=>{
+ const bundle=await S.artifacts(model());
+ const bytes=bundle.files.reduce((sum,f)=>sum+(Number.isSafeInteger(f.bytes)?f.bytes:0),0);
+ if(bundle.files.some(f=>!Number.isSafeInteger(f.bytes)||f.bytes<=0))throw Error('Unknown model file sizes. Use Save to Files and manual Drive upload instead.');
+ if(bytes>20*1024**3)throw Error('Selected model package exceeds 20 GiB transfer limit');
+ if(!window.confirm('Transfer '+bundle.files.length+' selected model files ('+(bytes/1024**3).toFixed(2)+' GiB) from Hugging Face to your Google Drive? This uses your bandwidth, storage and Drive API quota.'))throw Error('Transfer cancelled');
+ await connect();
+ const prefix='elliot-model-'+bundle.repo.split('/')[1]+'-'+bundle.revision.slice(0,12);
+ const done=[];
+ for(const file of bundle.files){
+   const record=await transferRemoteFile(file,prefix);
+   done.push({id:record.id,name:record.name,bytes:file.bytes,path:file.path});
+ }
+ await ElliotResearch.record('model.drive.transfer',{repo:bundle.repo,revision:bundle.revision,files:done,at:new Date().toISOString()});
+ state('Uploaded '+done.length+' actual model files directly to Drive. This does not populate the browser inference cache.');
+});
+
 async function listBackups(){
  await connect();const q="name contains 'elliot-workspace-' and trashed = false";
  const r=await authorized("https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({q,fields:"nextPageToken,files(id,name,mimeType,size,createdTime)",page_size:"100",pageSize:"100"}));

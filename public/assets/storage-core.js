@@ -45,7 +45,7 @@ const repoRx=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const safePath=p=>typeof p==="string"&&p.length<180&&p.split("/").every(s=>s&&![".",".."].includes(s)&&/^[A-Za-z0-9._-]+$/.test(s));
 function link(repo,revision,file){if(!repoRx.test(repo)||!safePath(file)||!(revision==="main"||/^[0-9a-f]{40}$/.test(revision)))throw Error("Invalid model file path");return "https://huggingface.co/"+repo.split("/").map(encodeURIComponent).join("/")+"/resolve/"+revision+"/"+file.split("/").map(encodeURIComponent).join("/")+"?download=true"}
 async function artifacts(model){if(!model||!repoRx.test(model.repo))throw Error("Select a model first");
- const r=await fetch("https://huggingface.co/api/models/"+model.repo,{cache:"no-store",signal:AbortSignal.timeout(30000)});
+ const r=await fetch("https://huggingface.co/api/models/"+model.repo+"?blobs=true",{cache:"no-store",signal:AbortSignal.timeout(30000)});
  if(!r.ok)throw Error("Hugging Face returned HTTP "+r.status);const meta=await r.json();
  if(meta.private||meta.gated)throw Error("This model needs separate access");
  const revision=model.revision||meta.sha;if(!/^[0-9a-f]{40}$/.test(revision))throw Error("Model revision unavailable");
