@@ -19,7 +19,7 @@ async function infer(messages,max=180,loadOnly=false,offlineOnly=!navigator.onLi
  if(!worker)worker=new Worker('/assets/model-worker.js',{type:'module'});
  const id=++sequence;const modelId=selection;const model=models[modelId];
  modelStatus(loaded?'Elliot is thinking…':'Loading '+model.label+'…');
- const timeout=setTimeout(()=>{worker.terminate();worker=null;loaded=false;modelStatus('Model timed out. Retry on a faster connection.');reject(Error('Local model timed out; try a desktop browser or faster connection.'))},modelId==='qwen15'?900000:480000);
+ const timeout=setTimeout(()=>{worker.terminate();worker=null;loaded=false;modelStatus('Model timed out. Retry on a faster connection.');reject(Error('Local model timed out; try a desktop browser or faster connection.'))},['qwen15','coder3b','tinyllama'].includes(modelId)?900000:480000);
  const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){modelStatus(e.data.progress);return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){modelStatus('Model error: '+e.data.error);reject(Error(e.data.error));return}loaded=true;lastMetrics=e.data.metrics||null;showSelection();resolve(e.data.text||'')};
  const onError=()=>{clearTimeout(timeout);worker.terminate();worker=null;loaded=false;modelStatus('Model runtime unavailable. Retry.');reject(Error('Model runtime could not load. Check connection and browser support.'))};
  worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});worker.postMessage({id,messages,max,loadOnly,modelId,descriptor:model,offlineOnly});

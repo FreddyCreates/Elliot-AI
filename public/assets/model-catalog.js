@@ -7,6 +7,9 @@ globalThis.ELLIOT_MODELS=Object.assign(Object.create(null),{
   "qwen3":Object.freeze({label:"Qwen3 0.6B",repo:"onnx-community/Qwen3-0.6B-ONNX",dtype:"q8",size:"~618 MB",tier:"Reasoning candidate · test on device"}),
   "coder15":Object.freeze({label:"Qwen2.5 Coder 1.5B",repo:"onnx-community/Qwen2.5-Coder-1.5B-Instruct",dtype:"q4",size:"~1.92 GB",tier:"Code · desktop / high RAM"}),
   "gemma270":Object.freeze({label:"Gemma 3 270M IT",repo:"onnx-community/gemma-3-270m-it-ONNX",dtype:"q8",size:"~545 MB weights",tier:"Instruct · external data · Gemma license"}),
+  "smolClassic":Object.freeze({label:"SmolLM 135M Instruct · extra",repo:"onnx-community/SmolLM-135M-Instruct-ONNX",dtype:"q8",size:"~136 MB",tier:"Additional small chat · runtime candidate"}),
+  "tinyllama":Object.freeze({label:"TinyLlama 1.1B Chat · extra",repo:"onnx-community/TinyLlama-1.1B-Chat-v1.0-ONNX",dtype:"q4",size:"~910 MB",tier:"Tablet/desktop · runtime candidate"}),
+  "coder3b":Object.freeze({label:"Qwen2.5 Coder 3B · extra",repo:"onnx-community/Qwen2.5-Coder-3B-Instruct",dtype:"q4f16",size:"~2.4 GB",tier:"Large coding · high RAM / runtime candidate"}),
   "qwen15":Object.freeze({label:"Qwen2.5 1.5B",repo:"onnx-community/Qwen2.5-1.5B-Instruct",dtype:"q8",size:"~1.58 GB",tier:"Desktop / high memory"})
 });
 

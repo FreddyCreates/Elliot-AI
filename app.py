@@ -1,6 +1,7 @@
 """Hosted device workspace. Private persistent controller: elliot.main."""
 from pathlib import Path
 import json
+import os
 from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -34,6 +35,13 @@ def service_worker():
 @app.get("/manifest.webmanifest")
 def manifest():
     return FileResponse(ROOT/"public"/"manifest.webmanifest",media_type="application/manifest+json")
+
+@app.get("/api/public/storage-config")
+def storage_config():
+    # Google OAuth web client ID is public configuration; never expose a client secret.
+    client_id=os.getenv("ELLIOT_GOOGLE_DRIVE_CLIENT_ID","")
+    return {"google_drive_client_id":client_id if client_id.endswith(".apps.googleusercontent.com") else "",
+            "drive_scope":"https://www.googleapis.com/auth/drive.file","storage":"device/browser with opt-in user Drive"}
 
 @app.get("/health")
 def health():return {"service":"elliot","status":"ok","edition":"browser-workspace","model":"selectable local ONNX","model_catalog":["SmolLM2 135M","SmolLM2 360M","Qwen2.5 0.5B","Qwen2.5 1.5B"],"model_configured":True,"model_live_verified":False,"storage":"browser-local; no cloud database","tools":sorted(TOOLS)}
