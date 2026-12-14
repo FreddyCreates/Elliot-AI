@@ -12,8 +12,12 @@ function emit(){for(const fn of listeners)try{fn()}catch(e){console.error(e)}}
 function put(j){localStorage.setItem(PREFIX+j.id,JSON.stringify(j));emit();return j}
 function update(j,state,extra={}){return put({...j,...extra,state,updated:new Date().toISOString()})}
 function text(x,n){return typeof x==='string'?x.trim().slice(0,n):''}
-function validate(specs,profiles){if(!Array.isArray(specs)||specs.length<1||specs.length>MAX_BATCH)throw Error('Delegate one to three jobs');return specs.map(s=>{const profile=profiles.find(p=>p.id===s?.agent_id);const objective=text(s?.objective,1600);if(!profile||!objective||!['analysis','tool_plan'].includes(s.kind))throw Error('Invalid specialist, task or job type');return {agent_id:profile.id,agent_name:profile.name,role:profile.role,brief:text(profile.instructions||profile.summary,1200),objective,kind:s.kind}})}
-function parsePlan(raw,profiles){const clean=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\x60\x60\x60$/,'').trim();return validate(JSON.parse(clean).jobs,profiles)}
+function validate(specs,profiles){if(!Array.isArray(specs)||specs.length<1||specs.length>MAX_BATCH)throw Error('Delegate one to three jobs');return specs.map(s=>{const profile=profiles.find(p=>p.id===s?.agent_id);const objective=text(s?.objective,1600);if(!profile||!objective||!['analysis','tool_plan','layer_research'].includes(s.kind))throw Error('Invalid specialist, task or job type');return {agent_id:profile.id,agent_name:profile.name,role:profile.role,brief:text(profile.instructions||profile.summary,1200),objective,kind:s.kind,...(s.kind==='layer_research'?{research_input:validateResearch(s.research_input)}:{})}})}
+function validateResearch(v){
+ if(!v||typeof v.weight_id!=='string'||! /^[a-f0-9-]{36}$/.test(v.weight_id)||typeof v.tensor!=='string'||!v.tensor||v.tensor.length>512||!Number.isSafeInteger(v.start)||v.start<0||!Number.isInteger(v.cols)||v.cols<2||v.cols>1024||v.start%v.cols||!Number.isFinite(v.target)||v.target<0||v.target>1)throw Error('Invalid explicit research grant');
+ return {weight_id:v.weight_id,tensor:v.tensor,start:v.start,cols:v.cols,target:v.target};
+}
+function parsePlan(raw,profiles){const clean=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\x60\x60\x60$/,'').trim();const proposed=JSON.parse(clean).jobs;if(!Array.isArray(proposed)||proposed.some(x=>x?.kind==='layer_research'))throw Error('Research source requires explicit user selection');return validate(proposed,profiles)}
 function promptForPlan(objective,profiles){return 'You are Elliot, a delegation planner. Return only JSON: {"jobs":[{"agent_id":"architect","objective":"one concrete task","kind":"analysis"}]}. Choose 1-3 jobs from these local profiles: '+JSON.stringify(profiles.map(p=>({id:p.id,role:p.role}))).slice(0,2000)+'. kind is analysis (local model research/drafting) or tool_plan (propose reviewed Python tools, not execute). Do not invent agents or claim work completed. User objective: '+text(objective,1600)}
 function inference(j,messages){return new Promise((resolve,reject)=>{
  const w=new Worker('/assets/model-worker.js',{type:'module'});let settled=false,lastProgress=0;
@@ -28,7 +32,21 @@ async function execute(j,api,context){
  if(get(j.id)?.state==='cancelled')return;
  owned.set(j.id,true);j=update(j,'running',{progress:'Starting local model',started:new Date().toISOString()});
  try{
-  let output,missionId=null;
+  let output,missionId=null,researchId=null;
+  if(j.kind==='layer_research'){
+   const grant=validateResearch(j.research_input),R=globalThis.ElliotResearch,A=globalThis.ElliotAtomic;
+   const record=await R.get('weights',grant.weight_id),tensor=record?.tensors.find(t=>t.name===grant.tensor);
+   if(!tensor?.supported||tensor.shape.length!==2||tensor.shape[1]!==grant.cols)throw Error('Approved tensor unavailable or incompatible');
+   const sample=await A.sample(record.file,tensor,grant.start);const n=Math.floor(sample.values.length/grant.cols)*grant.cols,values=sample.values.slice(0,n);
+   if(get(j.id)?.state==='cancelled')return;
+   const abort=new AbortController();activeWorker={id:j.id,cancel:()=>abort.abort()};
+   update(get(j.id),'running',{progress:'Validating held-out layer outputs'});
+   const computed=await globalThis.ElliotResearchAgents.layer(values,grant.cols,grant.target,null,abort.signal);
+   if(get(j.id)?.state==='cancelled')return;
+   const receipt=await R.record('layer-output-agent',{job_id:j.id,agent_id:j.agent_id,grant,source:{file:record.name,dtype:tensor.dtype,shape:tensor.shape,sample_elements:n},source_float32_sha256:await R.digest(values.buffer),...computed});
+   researchId=receipt.id;const r=computed.result;
+   output={text:'Layer research complete. '+r.decision+'\nINT8 packed bytes: '+r.baseline_holdout.packed_bytes+'; candidate bytes: '+(r.candidate_holdout?.packed_bytes??'none')+'; held-out worst relative output L2: '+(r.candidate_holdout?.worst_probe_relative_l2??'not selected')+'; research receipt '+researchId+'. Sample only; no model conversion or inference speed claim.',metrics:{elapsed_ms:computed.elapsed_ms,passed:r.passed}};
+  }else{
   const cap=j.kind==='tool_plan'?await api.capabilities():null;
   if(cap?.offline)throw Error('Hosted tool planning needs an online catalog');
   if(get(j.id)?.state==='cancelled')return;
@@ -45,13 +63,14 @@ async function execute(j,api,context){
    missionId=plan.id;
    if(get(j.id)?.state==='cancelled'){update(get(j.id),'cancelled',{mission_id:missionId,progress:'Cancelled after a review-only plan was saved; no execution'});return}
   }
-  const result={text:output.text,metrics:output.metrics,mission_id:missionId};
+  }
+  const result={text:output.text,metrics:output.metrics,mission_id:missionId,research_id:researchId};
   const bytes=new TextEncoder().encode(JSON.stringify(result));
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('');
   if(get(j.id)?.state==='cancelled')return;
   update(get(j.id),'completed',{...result,result_sha256:digest,progress:'Delivered to inbox',finished:new Date().toISOString()});
  }catch(e){const cur=get(j.id);if(cur&&!terminal.has(cur.state))update(cur,'failed',{error:text(e.message||String(e),300),progress:'Failed',finished:new Date().toISOString()})}
- finally{owned.delete(j.id)}
+ finally{if(activeWorker?.id===j.id)activeWorker=null;owned.delete(j.id)}
 }
 async function launch(specs,profiles,scope,modelId,api,context=''){
  if(batchActive)throw Error('One local delegation batch can run at a time');
