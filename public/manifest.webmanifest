@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Elliot AI · Model Studio",
+  "short_name": "Elliot",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090d14",
+  "theme_color": "#10151e",
+  "icons": [
+    {
+      "src": "/assets/elliot-orb.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

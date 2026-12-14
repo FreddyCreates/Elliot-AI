@@ -3,3 +3,4 @@ uvicorn==0.34.2
 httpx==0.28.1
 pydantic==2.13.5
 cryptography>=46,<47
+matdaemon @ git+https://github.com/ItsNotAILABS/MatDaemon.git@deefe2aa5e2d75087e121560cea3d5571b8e03f5

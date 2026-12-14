@@ -10,6 +10,13 @@ Use the same engine through a responsive Studio interface, an HTTP API, a Python
 
 **[Watch the 3:30 demo](docs/assets/elliot-demo.mp4) · [Pitch deck](docs/elliot-pitch.pdf) · [Quick start](#run-elliot) · [API guide](docs/API.md) · [Competition entry](docs/SUBMISSION.md)**
 
+
+## Try Elliot in your browser
+
+**[Launch Elliot — AI embodied](https://elliot-ai-wine.vercel.app)** · [Hosted API docs](https://elliot-ai-wine.vercel.app/docs) · [Hosted verification](https://github.com/FreddyCreates/Elliot-AI/actions/runs/49127154559)
+
+The hosted device workspace runs SmolLM2-135M-Instruct ONNX on the user's device, downloads the model on first use, and keeps chats and notes in browser-local storage. Live Chromium acceptance generated the reply “The capital of France is Paris.” Hosted Python MCP and the bounded graph returned 15 for the test mean. The hosted edition has unsigned result digests and mathematical checks; the self-hosted Studio below supplies durable SQLite, scoped credentials, model-driven tools and signed portable evidence. No remote sandbox or hosted paid inference is enabled in the browser edition.
+
 ## Useful from the first run
 
 | Workflow | Supply | Elliot produces |
@@ -163,3 +170,23 @@ Provider keys, database files and signing keys stay out of source control. A pub
 Elliot connects the two tracks: a measurable numeric-review workflow for **Specialized AI Agents**, and a reusable API, SDK and MCP toolkit for **Tools & Toolkits for AI Agents**. The demo focuses on actual tool execution, persistent state and independently checkable calculations. [Submission materials and official requirements](docs/SUBMISSION.md) describe the scope and evidence.
 
 Built by Alfredo Medina Hernandez / Medina Labs.
+
+### Downloadable intelligence
+
+The browser model selector includes SmolLM2 135M (~137 MB), SmolLM2 360M (~363 MB), Qwen2.5 0.5B (~512 MB), and Qwen2.5 1.5B (~1.58 GB), using public ONNX q8 weights via Transformers.js. Runtime/tokenizer assets are additional. Selection is device-local; switching releases the current worker, and browser caching may reuse weights. Larger models require more memory and may fail on mobile. The original 135M path has prior live evidence; each additional model needs its own inference acceptance. All models receive Elliot platform context; no fine-tuning or guaranteed instruction following is claimed.
+
+### Model-to-tool harness
+
+The hosted model planner consumes the same first-party tool schemas as MCP (`GET /api/public/capabilities`). Explicit arithmetic/statistics/hash requests route deterministically into a reviewed plan, labeled runtime-routed rather than model-generated. Other Work prompts use the selected model to produce bounded JSON; unsupported tools and malformed arguments are rejected. Review and execute the exact plan, then select **Explain result with selected AI** to feed actual tool results back into the model. Capability questions are answered by the platform from its manifest, labeled runtime capabilities. No remote worker or autonomous write access is enabled.
+
+## Model engineering workspace (research candidate)
+
+Model Studio imports safetensors files for bounded local F32/F16/BF16 inspection, bit-plane counts, distributions, and actual block-packed INT4/INT8/mixed reference-codec experiments. It reports packed bytes including metadata and decoded reconstruction error. It does not convert the full model to executable ONNX or establish inference quality or acceleration. Benchmark Studio records model-load and generation wall time, estimated re-tokenized output throughput, and origin storage estimate; RAM and quality remain separately unmeasured. IndexedDB stores user-selected weights, documents and research receipts. Local lexical retrieval can augment chat; the analyst and critic use two sequential inference passes on recorded measurements. A same-origin `window.ElliotSDK` exposes the selected local runtime and research primitives. See tests and release evidence; this is a research candidate, not an inference-quality comparison with Hermes.
+
+### MatDaemon compute plane
+
+Elliot calls the original MatDaemon SDK pinned to `deefe2aa5e2d75087e121560cea3d5571b8e03f5`. Work, public deterministic MCP and the scoped private controller expose `matrix_multiply`, `attention_block`, and `vector_rank`. For example, in chat: `matrix_multiply {"a":[[1,2]],"b":[[3],[4]]}`. Review the plan before execution. The adapter uses bounded NumPy CPU inputs and a separate numerical reference check. No GPU, remote VM, model inference acceleration or model quality improvement is claimed. Browser-local inference remains independent. Matrix data submitted to hosted tools is sent to the server.
+
+## Persistent Python background engine
+
+The private controller serves /api/daemon/* under a separate ELLIOT_DAEMON_KEY (24+ characters, distinct from owner and MCP credentials). Set ELLIOT_DAEMON_ORIGINS to the exact allowed browser origins. Run the HTTP controller and `python -m elliot.daemon_worker` as separate processes against the same persistent ELLIOT_DB volume. Use TLS on non-loopback hosts. The Subagents sheet pairs to that private origin using an in-memory credential, prepares a plan with the selected local model or explicit tool routing, and submits only after reviewing the exact digest. The host runs trusted bounded Python and MatDaemon tools, not arbitrary code; leases, cancellation, durable results and controller HMAC receipts persist independent of the browser. Reconnect to view jobs. No public anonymous job queue, VM attestation, or automatic remote provisioning is provided.

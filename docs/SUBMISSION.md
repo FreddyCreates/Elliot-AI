@@ -28,7 +28,8 @@ Elliot targets developers and operations teams who want a small, inspectable age
 - Cover: `docs/assets/elliot-launch.png` (generated brand illustration).
 - Slide presentation: `docs/elliot-pitch.pdf`.
 - Recorded demo: `docs/assets/elliot-demo.mp4` (3:30, captioned, no audio; actual UI plus presentation).
-- Working application URL and uploaded video URL: use the real, verified URLs from the final release. Do not substitute a repository URL for the interactive application.
+- Working application: https://elliot-ai-wine.vercel.app — browser-local open-weight chat and public deterministic Python tools; live inference and MCP/graph verified. See [hosted acceptance](HOSTED-VALIDATION.md). The full signed-proof Studio is self-hosted.
+- Uploaded video URL: use the actual uploaded recording URL if required by the form.
 
 ## Commercial story
 

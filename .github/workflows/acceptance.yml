@@ -14,6 +14,11 @@ jobs:
       - run: pip install -r requirements-dev.txt -r requirements-mcp-test.txt
       - run: python -m pytest -q
       - run: node --check static/app.js
+      - run: node tests/hosted_harness.cjs
+      - run: |
+          for f in public/assets/*.js public/sw.js; do
+            if [[ "$f" == *model-worker.js ]]; then node --input-type=module --check < "$f"; else node --check "$f"; fi
+          done
       - run: node --check elliot/studio/static/studio.js
       - run: python scripts/studio_http_smoke.py
       - run: python scripts/studio_workflow_http.py
@@ -27,8 +32,9 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install -r requirements-dev.txt playwright
-      - run: python -m playwright install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python -m playwright install chromium
+      - run: sudo apt-get install -y ffmpeg
+      - run: python tests/workspace_smoke.py
       - run: python tests/browser_smoke.py
       - run: python scripts/browser_smoke.py
       - uses: actions/upload-artifact@v4
@@ -43,3 +49,19 @@ jobs:
             evidence/*.webm
             evidence/*.log
 
+  offline-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements-dev.txt playwright
+      - run: python -m playwright install chromium
+      - run: python tests/offline_model_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-model-evidence
+          path: elliot-offline.png

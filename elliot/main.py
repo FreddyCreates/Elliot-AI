@@ -9,7 +9,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, Request, Query
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from . import store, agent, integrations, proof
+from . import store, agent, integrations, proof, daemon_queue
 
 ROOT=Path(__file__).resolve().parent.parent
 
@@ -19,6 +19,8 @@ async def lifespan(app):
     store.receipt_key()
     proof.public_key()
     agent.recover_interrupted()
+    daemon_queue.init()
+    store.receipt_key('.daemon-key')
     yield
 
 app=FastAPI(title="Elliot AI",description="A governed agent, API and MCP toolkit",version="0.1.0",lifespan=lifespan)
@@ -46,7 +48,7 @@ def mcp_auth(request:Request, authorization:str|None=Header(None)):
         raise HTTPException(403,"Origin not allowed")
     return True
 
-MCP_TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph"}
+MCP_TOOLS={"calculate","summarize_numbers","sha256_text","compute_graph","matrix_multiply","attention_block","vector_rank"}
 
 @app.middleware("http")
 async def security_headers(request,call_next):
@@ -227,3 +229,72 @@ async def mcp(request:Request):
     except (ValueError, integrations.IntegrationUnavailable) as exc:
         return {"jsonrpc":"2.0","id":rid,"result":{"content":[{"type":"text","text":str(exc)}],"isError":True}}
     return {"jsonrpc":"2.0","id":rid,"result":result}
+
+# Durable worker lane: separate scoped credential, no public anonymous queue.
+def daemon_auth(authorization:str|None=Header(None)):
+    key=os.getenv("ELLIOT_DAEMON_KEY","")
+    if len(key)<24 or key in {os.getenv("ELLIOT_API_KEY"),os.getenv("ELLIOT_MCP_KEY")}:
+        raise HTTPException(503,"Configure a distinct ELLIOT_DAEMON_KEY")
+    if not authorization or not hmac.compare_digest(authorization.encode(),("Bearer "+key).encode()):
+        raise HTTPException(401,"Invalid daemon credential")
+    return True
+
+@app.middleware("http")
+async def daemon_cors(request,call_next):
+    if not request.url.path.startswith("/api/daemon/"):
+        return await call_next(request)
+    origin=request.headers.get("origin")
+    allowed={x.strip() for x in os.getenv("ELLIOT_DAEMON_ORIGINS","").split(",") if x.strip()}
+    if origin and origin not in allowed:
+        return JSONResponse({"detail":"Daemon origin not allowed"},status_code=403)
+    if request.method=="OPTIONS" and origin:
+        response=Response(status_code=204)
+    else:
+        response=await call_next(request)
+    if origin:
+        response.headers["Access-Control-Allow-Origin"]=origin
+        response.headers["Access-Control-Allow-Methods"]="GET, POST, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"]="Authorization, Content-Type"
+        response.headers["Vary"]="Origin"
+    response.headers["Cache-Control"]="no-store"
+    return response
+
+class DaemonPlan(TypedPlan):
+    agent_id:str=Field(default="matdaemon",max_length=40)
+    thread_id:str|None=Field(default=None,max_length=100)
+
+class DaemonSubmit(DaemonPlan):
+    approval_digest:str=Field(pattern=r"^[a-f0-9]{64}$")
+    request_id:str=Field(min_length=12,max_length=100,pattern=r"^[A-Za-z0-9_-]+$")
+
+@app.get("/api/daemon/capabilities",dependencies=[Depends(daemon_auth)])
+def daemon_capabilities():
+    return {"mode":"separate persistent Python process","tools":[{"name":n,"inputSchema":daemon_queue.catalog()[n]["schema"],"description":daemon_queue.catalog()[n]["description"]} for n in sorted(daemon_queue.catalog())],**daemon_queue.status(),"senda_configured":daemon_queue.money_enabled(),"financial_execution":False,"agents":["elliot","architect","auditor","scout","matdaemon","money","trader","chain"]}
+
+@app.post("/api/daemon/preview",dependencies=[Depends(daemon_auth)])
+def daemon_preview(body:DaemonPlan):
+    try:
+        value=daemon_queue.preview(**body.model_dump())
+        if any(s["tool"] not in daemon_queue.catalog() for s in value["steps"]):raise ValueError("Tool not currently enabled")
+        return value
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+
+@app.post("/api/daemon/jobs",status_code=202,dependencies=[Depends(daemon_auth)])
+def daemon_submit(body:DaemonSubmit):
+    try:return daemon_queue.submit(**body.model_dump())
+    except ValueError as e:raise HTTPException(409,str(e)) from e
+
+@app.get("/api/daemon/jobs",dependencies=[Depends(daemon_auth)])
+def daemon_list():return daemon_queue.listing()
+
+@app.get("/api/daemon/jobs/{jid}",dependencies=[Depends(daemon_auth)])
+def daemon_get(jid:str):
+    try:
+        value=daemon_queue.get(jid)
+        return {**value,"receipt_valid":daemon_queue.verify(jid)}
+    except KeyError:raise HTTPException(404,"Job missing")
+
+@app.post("/api/daemon/jobs/{jid}/cancel",dependencies=[Depends(daemon_auth)])
+def daemon_cancel(jid:str):
+    try:return daemon_queue.cancel(jid)
+    except KeyError:raise HTTPException(404,"Job missing")

@@ -2,7 +2,7 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ELLIOT_DB=/data/elliot.sqlite3 ELLIOT_STUDIO_DB=/data/studio.sqlite3
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && useradd --uid 10001 --create-home elliot && mkdir /data && chown elliot:elliot /data
+RUN apt-get update && apt-get install -y --no-install-recommends git && pip install --no-cache-dir -r requirements.txt && apt-get purge -y git && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* && useradd --uid 10001 --create-home elliot && mkdir /data && chown elliot:elliot /data
 COPY elliot ./elliot
 COPY static ./static
 USER 10001
