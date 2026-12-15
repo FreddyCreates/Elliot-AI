@@ -16,13 +16,13 @@ function validate(specs,profiles){if(!Array.isArray(specs)||specs.length<1||spec
 function parsePlan(raw,profiles){const clean=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\x60\x60\x60$/,'').trim();return validate(JSON.parse(clean).jobs,profiles)}
 function promptForPlan(objective,profiles){return 'You are Elliot, a delegation planner. Return only JSON: {"jobs":[{"agent_id":"architect","objective":"one concrete task","kind":"analysis"}]}. Choose 1-3 jobs from these local profiles: '+JSON.stringify(profiles.map(p=>({id:p.id,role:p.role}))).slice(0,2000)+'. kind is analysis (local model research/drafting) or tool_plan (propose reviewed Python tools, not execute). Do not invent agents or claim work completed. User objective: '+text(objective,1600)}
 function inference(j,messages){return new Promise((resolve,reject)=>{
- const w=new Worker('/assets/model-worker.js',{type:'module'});let settled=false,lastProgress=0;
- const finish=(err,value)=>{if(settled)return;settled=true;clearTimeout(timer);w.terminate();if(activeWorker?.id===j.id)activeWorker=null;err?reject(err):resolve(value)};
+ const lifecycle=globalThis.ElliotMobileRuntime;try{lifecycle.begin(j.model_id)}catch(e){reject(e);return}let w;try{w=new Worker('/assets/model-worker.js',{type:'module'})}catch(e){lifecycle.end();reject(e);return}let settled=false,lastProgress=0;
+ const finish=(err,value)=>{if(settled)return;settled=true;clearTimeout(timer);w.terminate();lifecycle.end();if(activeWorker?.id===j.id)activeWorker=null;err?reject(err):resolve(value)};
  const timer=setTimeout(()=>finish(Error('Worker deadline exceeded')),480000);
  activeWorker={id:j.id,cancel:()=>finish(Error('Cancelled by user'))};
  w.onmessage=e=>{const d=e.data;if(d.id!==j.id)return;if(d.progress){if(Date.now()-lastProgress>600){lastProgress=Date.now();const cur=get(j.id);if(cur?.state==='running')update(cur,'running',{progress:text(d.progress,150)})}return}if(d.error){finish(Error(d.error));return}if(typeof d.text!=='string'||!d.text.trim()){finish(Error('Worker returned no output'));return}finish(null,{text:d.text.slice(0,10000),metrics:d.metrics||null})};
  w.onerror=()=>finish(Error('Local model worker failed to load'));
- w.postMessage({id:j.id,messages,max:j.kind==='tool_plan'?280:220,modelId:j.model_id,descriptor:j.model,offlineOnly:!navigator.onLine});
+ w.postMessage({id:j.id,messages:lifecycle.messages(messages),max:lifecycle.limit(j.kind==='tool_plan'?280:220),modelId:j.model_id,descriptor:j.model,offlineOnly:!navigator.onLine});
 })}
 async function execute(j,api,context){
  if(get(j.id)?.state==='cancelled')return;
@@ -58,7 +58,7 @@ async function launch(specs,profiles,scope,modelId,api,context=''){
  if(!navigator.locks)throw Error('This browser does not support safe local job coordination');
  const validated=validate(specs,profiles),model=globalThis.ELLIOT_MODELS[modelId];
  if(!model||!scope?.thread_id)throw Error('Choose a model and conversation');
- batchActive=true;
+ api.resetWorker();batchActive=true;
  try{return await navigator.locks.request(LOCK,{ifAvailable:true},async lock=>{
   if(!lock)throw Error('A local agent batch is running in another tab');
   const rows=all();if(rows.length+validated.length>LIMIT)throw Error('Job inbox is full; clear completed records first');
