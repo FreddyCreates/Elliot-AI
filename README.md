@@ -194,3 +194,7 @@ The private controller serves /api/daemon/* under a separate ELLIOT_DAEMON_KEY (
 ### Mobile recovery
 
 `/recover.html` repairs only the app-shell cache and resets model selection without deleting chats, documents or model weights. iOS workers release after inference; chat and local delegation share a Web Lock when supported. Larger models require explicit consent. Interrupted session detection is best effort, not a confirmed OOM diagnosis.
+
+### Fast mobile chat
+
+The lightweight 135M worker may remain warm for 30 seconds after a completed mobile request when Web Locks are available and the document is visible. Its lock stays held until the worker is released, preventing a second local agent or tab from concurrently acquiring that lock. Other models are released after each request. Backgrounding, switching models, explicit release, or delegation releases the resident worker. The recovery marker remains until release; no workspace records or model caches are deleted. History rendering is bounded to the latest 100 messages; underlying history remains stored. This is a conservative residency policy, not a measured iPhone speed guarantee.

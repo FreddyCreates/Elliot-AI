@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const source=fs.readFileSync('public/assets/mobile-runtime.js','utf8');
+const state=new Map();let locked=false;
+const locks={request:async(name,opts,fn)=>{if(locked)return fn(null);locked=true;try{return await fn({name})}finally{locked=false}}};
+const storage={getItem:k=>state.get(k)||null,setItem:(k,v)=>state.set(k,v),removeItem:k=>state.delete(k)};
+const ctx={navigator:{userAgent:'iPhone',locks},document:{hidden:false},sessionStorage:storage,localStorage:storage,location:{search:''},URLSearchParams,confirm:()=>true};
+vm.createContext(ctx);vm.runInContext(source,ctx);const r=ctx.ElliotMobileRuntime;
+(async()=>{assert(r.canKeep('smol135'));assert(!r.canKeep('qwen15'));assert.equal(await r.guard(async()=>1,()=>true),1);assert(locked);assert.equal(await r.guard(async()=>2,()=>true),2);assert(locked);assert.equal(await locks.request('elliot.local.subagent.v1',{ifAvailable:true},l=>l===null),true);r.release();await new Promise(setImmediate);assert(!locked);await assert.rejects(r.guard(async()=>{throw Error('test')},()=>true));await new Promise(setImmediate);assert(!locked);ctx.document.hidden=true;assert(!r.canKeep('smol135'));const rows=[{role:'system',content:'identity'},...Array.from({length:12},()=>({role:'user',content:'history'}))];assert.equal(r.messages(rows).length,7);assert.equal(r.messages(rows)[0].content,'identity');console.log('Mobile residency contract passed (fixture locks; not physical device)')})().catch(e=>{console.error(e);process.exitCode=1});
