@@ -6,6 +6,7 @@ The browser workspace uses an exclusive native Web Lock when available. A warm l
 
 - `node tests/mobile_residency.cjs`: fixture-based overlap, deferred release, warm reuse, cross-tab lock denial, marker ownership and interruption recovery.
 - `python tests/mobile_browser_locks.py`: actual Chromium Web Locks using mobile viewport and two tabs, no model weights required. This is not an iOS device certification.
+- `node tests/model_cache.cjs`: canonical URL cache, revision isolation and strict no-network cache misses.
 - `python tests/offline_model_smoke.py`: actual cold-worker offline generation, Hub and full shell checks.
 
 ## Physical iPhone/iPad acceptance (Safari, then home-screen PWA)
@@ -19,3 +20,5 @@ The browser workspace uses an exclusive native Web Lock when available. A warm l
 7. If the shell cannot reopen, navigate to `/recover.html` on the same origin. Recovery may select the light model and reset app-shell caches; it must not clear model-runtime cache, workspace storage, or downloaded documents.
 
 Record device model, iOS version, Safari/PWA, selected model, browser storage estimate, step outcomes, error strings and whether the application resets. Do not label the physical-device gate passed until the actual device run is recorded.
+
+The cache-only probe uses the same Hub URL resolver as an online load with a strict fetch hook, rather than switching to a different `/models/` local lookup path. It records hits, writes, network requests and cache errors; the offline test is distinct from complete airplane-mode operation.

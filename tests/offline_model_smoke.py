@@ -42,6 +42,7 @@ try:
         page.wait_for_function("Boolean(window.ElliotSDK && !navigator.onLine)",timeout=30000)
         result=page.evaluate("window.ElliotSDK.offlineProbe()")
         assert result["network_online"] is False and result["model_files_local_only"] and result["text"].strip(),result
+        assert result["metrics"]["artifact_cache"]["offline_only"] and result["metrics"]["artifact_cache"]["network_requests"]==0,result
         assert not errors,errors
         print("OFFLINE_GENERATION_EVIDENCE",json.dumps(result))
         page.screenshot(path="elliot-offline.png")
