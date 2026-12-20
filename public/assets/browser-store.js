@@ -21,21 +21,25 @@ async function remote(path,method='GET',body){const r=await fetch(path,{method,h
 let worker,sequence=0,loaded=false,activeInference=false,lastMetrics=null,cancelActive=null,cached=false,idleTimer=null;
 const lifecycle=globalThis.ElliotMobileRuntime;
 const models=globalThis.ELLIOT_MODELS;
-let selection='smol135';try{const stored=localStorage.getItem('elliot.model.v1');if(Object.hasOwn(models,stored))selection=stored}catch{}
-function showSelection(){const m=models[selection];modelStatus(m.label+(loaded?' · on device':cached?' · cached / unloaded':' · '+m.size+' download'));document.getElementById('load-model').textContent=loaded?'Reload model':'Download & load'}
+let selection='smol135';try{const stored=localStorage.getItem('elliot.model.v1');if(!lifecycle.recovered&&Object.hasOwn(models,stored))selection=stored}catch{}
+const loadKey=id=>'elliot.model.last-loaded.v1:'+id;
+function lastLoaded(id){try{return !!localStorage.getItem(loadKey(id))}catch{return false}}
+function markLoaded(id){try{localStorage.setItem(loadKey(id),new Date().toISOString())}catch{}}
+cached=lastLoaded(selection);
+function showSelection(){const m=models[selection];modelStatus(m.label+(loaded?' · on device':cached?' · previously loaded / cache not verified':' · '+m.size+' download'));document.getElementById('load-model').textContent=loaded?'Reload model':'Download & load'}
 function clearIdle(){if(idleTimer!==null){clearTimeout(idleTimer);idleTimer=null}}
 function releaseResident(){clearIdle();if(worker)worker.terminate();worker=null;loaded=false;lifecycle.end();lifecycle.release();showSelection()}
-function select(id){if(activeInference)throw Error('Wait for current inference to finish');if(!Object.hasOwn(models,id))throw Error('Unknown model');if(id!==selection){releaseResident();cached=false;selection=id;try{localStorage.setItem('elliot.model.v1',id)}catch{}}showSelection()}
+function select(id){if(activeInference)throw Error('Wait for current inference to finish');if(!Object.hasOwn(models,id))throw Error('Unknown model');if(id!==selection){releaseResident();selection=id;cached=lastLoaded(id);}try{localStorage.setItem('elliot.model.v1',id)}catch{}showSelection()}
 function modelStatus(value){document.getElementById('model-pill').textContent=value;document.getElementById('model-progress').textContent=value;}
-async function infer(messages,max=180,loadOnly=false,offlineOnly=!navigator.onLine){if(activeInference||globalThis.ElliotJobs?.active())throw Error('Another local inference is running');activeInference=true;clearIdle();try{return await lifecycle.guard(async()=>{lifecycle.begin(selection);try{return await new Promise((resolve,reject)=>{
+async function infer(messages,max=180,loadOnly=false,offlineOnly=!navigator.onLine){if(activeInference||globalThis.ElliotJobs?.active())throw Error('Another local inference is running');activeInference=true;clearIdle();try{return await lifecycle.guard(async()=>{if(lifecycle.mobile&&document.hidden)throw Error('Return to the active Elliot tab before starting the model');lifecycle.begin(selection,'chat');try{return await new Promise((resolve,reject)=>{
  if(!worker)worker=new Worker('/assets/model-worker.js',{type:'module'});
  const id=++sequence;const modelId=selection;const model=models[modelId];lastMetrics=null;
  modelStatus(loaded?'Elliot is thinking…':'Loading '+model.label+'…');
  const stop=reason=>{clearTimeout(timeout);if(worker)worker.terminate();worker=null;loaded=false;modelStatus(reason);reject(Error(reason))};const timeout=setTimeout(()=>stop('Model timed out. Retry with a smaller model.'),modelId==='qwen15'?900000:480000);cancelActive=()=>stop('Model stopped; local data retained.');
- const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){modelStatus(e.data.progress);return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){worker.terminate();worker=null;loaded=false;modelStatus('Model error: '+e.data.error);reject(Error(e.data.error));return}loaded=true;cached=true;lastMetrics=e.data.metrics||null;showSelection();resolve(e.data.text||'')};
+ const listener=e=>{if(e.data.id!==id)return;if(e.data.progress){modelStatus(e.data.progress);return}clearTimeout(timeout);worker.removeEventListener('message',listener);worker.removeEventListener('error',onError);if(e.data.error){worker.terminate();worker=null;loaded=false;modelStatus('Model error: '+e.data.error);reject(Error(e.data.error));return}loaded=true;cached=true;markLoaded(modelId);lastMetrics=e.data.metrics||null;showSelection();resolve(e.data.text||'')};
  const onError=()=>{clearTimeout(timeout);worker.terminate();worker=null;loaded=false;modelStatus('Model runtime unavailable. Retry.');reject(Error('Model runtime could not load. Check connection and browser support.'))};
- worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});worker.postMessage({id,messages:lifecycle.messages(messages),max:lifecycle.limit(max),loadOnly,modelId,descriptor:model,offlineOnly});
-})}finally{cancelActive=null;if(lifecycle.mobile){if(worker&&loaded&&lifecycle.canKeep(selection)){idleTimer=setTimeout(()=>{if(!activeInference)releaseResident()},30000)}else releaseResident()}else lifecycle.end()}},()=>!!worker&&loaded&&lifecycle.canKeep(selection))}finally{activeInference=false}}
+ worker.addEventListener('message',listener);worker.addEventListener('error',onError,{once:true});try{worker.postMessage({id,messages:lifecycle.messages(messages),max:lifecycle.limit(max),loadOnly,modelId,descriptor:model,offlineOnly})}catch(e){stop('Model request could not be sent: '+e.message)};
+})}finally{cancelActive=null;lifecycle.end('chat');if(lifecycle.mobile){if(worker&&loaded&&lifecycle.canKeep(selection)){idleTimer=setTimeout(()=>{if(!activeInference)releaseResident()},30000)}else releaseResident()}}},()=>!!worker&&loaded&&lifecycle.canKeep(selection))}finally{activeInference=false}}
 function resetWorker(){if(activeInference)throw Error('Inference active');releaseResident()}
 function stopModel(){if(cancelActive)cancelActive();else if(!activeInference)resetWorker()}
 if(lifecycle.mobile){document.addEventListener('visibilitychange',()=>{if(document.hidden)stopModel()});window.addEventListener('pagehide',stopModel)}

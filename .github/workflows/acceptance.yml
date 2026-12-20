@@ -35,6 +35,7 @@ jobs:
       - run: pip install -r requirements-dev.txt playwright
       - run: python -m playwright install chromium
       - run: sudo apt-get install -y ffmpeg
+      - run: python tests/mobile_browser_locks.py
       - run: python tests/workspace_smoke.py
       - run: python tests/browser_smoke.py
       - run: python scripts/browser_smoke.py

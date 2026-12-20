@@ -4,10 +4,11 @@ env.allowLocalModels=false;
 env.useBrowserCache=true;
 env.useWasmCache=true;
 if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;
-let generator,active;
+let generator,active,busy=false;
 self.onmessage=async e=>{
  const {id,messages,max,loadOnly,modelId,descriptor,offlineOnly=false}=e.data;
- try{
+ if(busy){self.postMessage({id,error:'Worker already has an active inference'});return}
+ busy=true;try{
   const model=Object.hasOwn(globalThis.ELLIOT_MODELS,modelId)?globalThis.ELLIOT_MODELS[modelId]:globalThis.ElliotModelRegistry.validate(descriptor);
   if(!Object.hasOwn(globalThis.ELLIOT_MODELS,modelId)&&!model.revision)throw Error('Hub model revision must be pinned');
   const start=performance.now();let loadMs=0;
@@ -28,5 +29,5 @@ self.onmessage=async e=>{
   const text=typeof value==='string'?value:Array.isArray(value)?value.at(-1)?.content:'';
   if(typeof text!=='string'||!text.trim())throw Error('Model returned no text');
   const genMs=performance.now()-genStart;let tokens=null;try{tokens=generator.tokenizer.encode(text,{add_special_tokens:false}).length}catch{}self.postMessage({id,text:text.trim(),model:model.label,metrics:{model_load_ms:loadMs,generation_ms:genMs,output_retokenized_count:tokens,output_tokens_per_second_estimate:tokens===null?null:tokens/(genMs/1000),output_characters:text.length,device:'wasm',dtype:model.dtype}});
- }catch(err){self.postMessage({id,error:String(err.message||err).slice(0,300)})}
+ }catch(err){self.postMessage({id,error:String(err.message||err).slice(0,300)})}finally{busy=false}
 };

@@ -41,8 +41,8 @@ $('graph-form').onsubmit=e=>{e.preventDefault();void run(async()=>{const raw=$('
 key='device';void connect();
 
 function updateInspector(tasks){const m=$('mission-summary'),e=$('evidence-summary');m.replaceChildren();e.replaceChildren();const t=tasks[0];if(t){m.append(el('strong',t.objective),el('p',t.state.replaceAll('_',' ')));for(const s of t.steps||[])m.append(el('small',s.tool),el('p',s.reason||'Reviewed step'))}else m.append(el('p','No missions yet.'));const completed=tasks.filter(t=>t.receipt).slice(0,4);if(!completed.length)e.append(el('p','Completed results appear here.'));for(const t of completed){const b=el('button',t.objective+' · '+t.state,'secondary');b.onclick=()=>{screen('work');void run(()=>loadTask(t.id))};e.append(b)}}
-$('load-model').onclick=()=>run(async()=>{await window.elliotBrowser.warmup();warn('Selected model is ready. Send Elliot a message.',4000)});
+$('load-model').onclick=()=>run(async()=>{await window.elliotBrowser.warmup();warn('Model load succeeded. Send Elliot a message; mobile may release memory between requests.',5000)});
 for(const [id,m] of Object.entries(window.ELLIOT_MODELS)){const opt=el('option',m.label+' · '+m.size+' · '+m.tier);opt.value=id;$('local-model').append(opt)}$('local-model').value=window.elliotBrowser.selected();$('local-model').onchange=()=>{window.elliotBrowser.select($('local-model').value)};window.elliotBrowser.showSelection();
 
 $('stop-model').onclick=()=>{try{window.elliotBrowser.stopModel();warn('Model released. Chats and cache retained.',4000)}catch(e){warn(e.message)}};
-if(window.ElliotMobileRuntime.recovered)warn('Interrupted model session recovered. Lightweight model selected.',10000);
+if(window.ElliotMobileRuntime.recovered)warn('Interrupted model session recovered. Lightweight model selected for this session; your previous model preference is retained.',10000);
