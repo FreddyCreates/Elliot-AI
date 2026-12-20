@@ -15,6 +15,8 @@ jobs:
       - run: python -m pytest -q
       - run: node --check static/app.js
       - run: node tests/hosted_harness.cjs
+      - run: node tests/mobile_residency.cjs
+      - run: node tests/model_cache.cjs
       - run: |
           for f in public/assets/*.js public/sw.js; do
             if [[ "$f" == *model-worker.js ]]; then node --input-type=module --check < "$f"; else node --check "$f"; fi
@@ -34,6 +36,7 @@ jobs:
       - run: pip install -r requirements-dev.txt playwright
       - run: python -m playwright install chromium
       - run: sudo apt-get install -y ffmpeg
+      - run: python tests/mobile_browser_locks.py
       - run: python tests/workspace_smoke.py
       - run: python tests/browser_smoke.py
       - run: python scripts/browser_smoke.py

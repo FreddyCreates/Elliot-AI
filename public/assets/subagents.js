@@ -16,13 +16,13 @@ function validate(specs,profiles){if(!Array.isArray(specs)||specs.length<1||spec
 function parsePlan(raw,profiles){const clean=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\x60\x60\x60$/,'').trim();return validate(JSON.parse(clean).jobs,profiles)}
 function promptForPlan(objective,profiles){return 'You are Elliot, a delegation planner. Return only JSON: {"jobs":[{"agent_id":"architect","objective":"one concrete task","kind":"analysis"}]}. Choose 1-3 jobs from these local profiles: '+JSON.stringify(profiles.map(p=>({id:p.id,role:p.role}))).slice(0,2000)+'. kind is analysis (local model research/drafting) or tool_plan (propose reviewed Python tools, not execute). Do not invent agents or claim work completed. User objective: '+text(objective,1600)}
 function inference(j,messages){return new Promise((resolve,reject)=>{
- const w=new Worker('/assets/model-worker.js',{type:'module'});let settled=false,lastProgress=0;
- const finish=(err,value)=>{if(settled)return;settled=true;clearTimeout(timer);w.terminate();if(activeWorker?.id===j.id)activeWorker=null;err?reject(err):resolve(value)};
+ const lifecycle=globalThis.ElliotMobileRuntime;if(lifecycle.mobile&&document.hidden){reject(Error('Return to the active Elliot tab'));return}try{lifecycle.begin(j.model_id,j.id)}catch(e){reject(e);return}let w;try{w=new Worker('/assets/model-worker.js',{type:'module'})}catch(e){lifecycle.end(j.id);reject(e);return}let settled=false,lastProgress=0;
+ const finish=(err,value)=>{if(settled)return;settled=true;clearTimeout(timer);w.terminate();lifecycle.end(j.id);if(activeWorker?.id===j.id)activeWorker=null;err?reject(err):resolve(value)};
  const timer=setTimeout(()=>finish(Error('Worker deadline exceeded')),480000);
  activeWorker={id:j.id,cancel:()=>finish(Error('Cancelled by user'))};
  w.onmessage=e=>{const d=e.data;if(d.id!==j.id)return;if(d.progress){if(Date.now()-lastProgress>600){lastProgress=Date.now();const cur=get(j.id);if(cur?.state==='running')update(cur,'running',{progress:text(d.progress,150)})}return}if(d.error){finish(Error(d.error));return}if(typeof d.text!=='string'||!d.text.trim()){finish(Error('Worker returned no output'));return}finish(null,{text:d.text.slice(0,10000),metrics:d.metrics||null})};
  w.onerror=()=>finish(Error('Local model worker failed to load'));
- w.postMessage({id:j.id,messages,max:j.kind==='tool_plan'?280:220,modelId:j.model_id,descriptor:j.model,offlineOnly:!navigator.onLine});
+ try{w.postMessage({id:j.id,messages:lifecycle.messages(messages),max:lifecycle.limit(j.kind==='tool_plan'?280:220),modelId:j.model_id,descriptor:j.model,offlineOnly:!navigator.onLine})}catch(e){finish(e)};
 })}
 async function execute(j,api,context){
  if(get(j.id)?.state==='cancelled')return;
@@ -55,12 +55,14 @@ async function execute(j,api,context){
 }
 async function launch(specs,profiles,scope,modelId,api,context=''){
  if(batchActive)throw Error('One local delegation batch can run at a time');
+ if(globalThis.ElliotMobileRuntime?.mobile&&document.hidden)throw Error('Return to the active Elliot tab');
  if(!navigator.locks)throw Error('This browser does not support safe local job coordination');
  const validated=validate(specs,profiles),model=globalThis.ELLIOT_MODELS[modelId];
  if(!model||!scope?.thread_id)throw Error('Choose a model and conversation');
- batchActive=true;
+ api.resetWorker();batchActive=true;
  try{return await navigator.locks.request(LOCK,{ifAvailable:true},async lock=>{
   if(!lock)throw Error('A local agent batch is running in another tab');
+  if(globalThis.ElliotMobileRuntime?.mobile&&document.hidden)throw Error('Return to the active Elliot tab');
   const rows=all();if(rows.length+validated.length>LIMIT)throw Error('Job inbox is full; clear completed records first');
   const jobs=validated.map(s=>({...s,id:crypto.randomUUID(),thread_id:scope.thread_id,room_id:scope.room_id||null,model_id:modelId,model:{...model},state:'queued',progress:'Queued',created:new Date().toISOString(),updated:new Date().toISOString()}));
   for(const j of jobs){owned.set(j.id,true);put(j)}
@@ -72,6 +74,8 @@ async function launch(specs,profiles,scope,modelId,api,context=''){
 function cancel(id){const j=get(id);if(!j||terminal.has(j.state)||!owned.has(id))throw Error('Job is not running in this tab');update(j,'cancelled',{progress:'Cancelled',finished:new Date().toISOString()});if(activeWorker?.id===id)activeWorker.cancel()}
 function clear(id){const j=get(id);if(!j||!terminal.has(j.state)||owned.has(id))throw Error('Only finished jobs can be removed');localStorage.removeItem(PREFIX+id);emit()}
 async function recover(){if(!navigator.locks)return;await navigator.locks.request(LOCK,{ifAvailable:true},lock=>{if(lock)for(const j of all())if(!terminal.has(j.state))update(j,'interrupted',{progress:'Previous tab closed or reloaded; not replayed automatically'})})}
+function stopBackground(){if(!globalThis.ElliotMobileRuntime?.mobile||!batchActive)return;for(const [id] of owned){const j=get(id);if(j&&!terminal.has(j.state))cancel(id)}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBackground()});window.addEventListener('pagehide',stopBackground);
 window.addEventListener('storage',e=>{if(e.key?.startsWith(PREFIX))emit()});
 globalThis.ElliotJobs=Object.freeze({all,get,launch,cancel,clear,recover,validate,parsePlan,promptForPlan,owns:id=>owned.has(id),subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},active:()=>batchActive});
 void recover().catch(console.error);
