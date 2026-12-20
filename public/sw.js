@@ -1,4 +1,4 @@
-const VERSION='elliot-shell-v19-artifact-cache';
+const VERSION='elliot-shell-v20-stream-cache';
 const SHELL=['/','/recover.html','/manifest.webmanifest','/assets/styles.css','/assets/elliot-orb.svg','/assets/model-catalog.js','/assets/harness.js','/assets/atomic-lab.js','/assets/research-store.js','/assets/mobile-runtime.js','/assets/browser-store.js','/assets/app.js','/assets/experiment.js','/assets/research-ui.js','/assets/model-library.js','/assets/workspace.js','/assets/subagents.js','/assets/subagent-ui.js','/assets/daemon-ui.js','/assets/model-worker.js','/assets/model-cache.js','/assets/forge-core.js','/assets/forge-studio.js','/assets/forge-deploy.js','/assets/storage-core.js','/assets/storage-studio.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL.map(p=>new Request(p,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('elliot-shell-')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

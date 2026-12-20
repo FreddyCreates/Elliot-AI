@@ -2,7 +2,8 @@ import './model-catalog.js';
 import './model-cache.js';
 import {pipeline,env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 env.allowLocalModels=false;
-env.useBrowserCache=true;
+// The explicit canonical cache owns model artifact writes; avoid duplicate library writes.
+env.useBrowserCache=false;
 env.useWasmCache=true;
 if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;
 let generator,active,busy=false,artifactCache;
@@ -19,7 +20,7 @@ self.onmessage=async e=>{
    // Resolve the exact same Hub URL on cold and warm starts. The fetch hook denies all cache misses in offline mode.
    env.allowLocalModels=false;
    env.allowRemoteModels=true;
-   const cache=globalThis.ElliotModelCache.create({offline:offlineOnly});artifactCache={offline:offlineOnly,cache};env.fetch=cache.fetch;
+   const cache=globalThis.ElliotModelCache.create({offline:offlineOnly,onStatus:progress=>self.postMessage({id,progress})});artifactCache={offline:offlineOnly,cache};env.fetch=cache.fetch;
    generator=await pipeline('text-generation',model.repo,{device:'wasm',dtype:model.dtype,local_files_only:false,...(model.revision?{revision:model.revision}:{}),progress_callback:p=>self.postMessage({id,progress:p.status==='progress'?'Downloading '+model.label+' · '+Math.round(p.progress||0)+'%':model.label+' · '+p.status})});
    active=modelId;cacheReceipt=await artifactCache.cache.flush();loadMs=performance.now()-start;
   }

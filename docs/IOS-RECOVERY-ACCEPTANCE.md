@@ -22,3 +22,5 @@ The browser workspace uses an exclusive native Web Lock when available. A warm l
 Record device model, iOS version, Safari/PWA, selected model, browser storage estimate, step outcomes, error strings and whether the application resets. Do not label the physical-device gate passed until the actual device run is recorded.
 
 The cache-only probe uses the same Hub URL resolver as an online load with a strict fetch hook, rather than switching to a different `/models/` local lookup path. It records hits, writes, network requests and cache errors; the offline test is distinct from complete airplane-mode operation.
+
+Model artifacts are persisted before inference begins; the runtime never clones/tees a large weight response into a second concurrent buffer. If persistence fails, report it instead of silently repeating the download.
